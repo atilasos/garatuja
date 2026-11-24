@@ -391,3 +391,89 @@ test('a wide balloon whose long tail bulges off the sheet comes back whole from 
   expect((imported.target?.y ?? 0) - (made.target?.y ?? 0)).toBe(down);
   expect(imported.x).toBe(made.x);
 });
+
+test('while a label is being written the panel shows its choices, also when Desfazer and Refazer close and reopen it', async ({ page }) => {
+  await ready(page);
+  const field = page.getByRole('textbox', { name: 'Escreve aqui' });
+  const expectPressed = async (...names: string[]) => {
+    for (const name of names) await expect(control(page, name)).toHaveAttribute('aria-pressed', 'true');
+  };
+  await choose(page, 'Legenda');
+  await choose(page, 'Balão de fala');
+  await tap(page, 800, 300);
+  await page.keyboard.type('Olá!');
+  await choose(page, 'Pronto');
+  // The choices for the next label.
+  await choose(page, 'Narrador');
+  await choose(page, 'Muito largo');
+
+  // Open the old balloon and add to its text: the panel shows the balloon.
+  await page.waitForTimeout(600);
+  await tap(page, 800, 300);
+  await choose(page, 'Escrever');
+  await expect(field).toBeFocused();
+  await page.keyboard.press('End');
+  await page.keyboard.type(' mundo');
+  await expectPressed('Balão de fala', 'Estreito');
+
+  // Desfazer closes the writing: the panel goes back to the choices for the next label.
+  await choose(page, 'Desfazer');
+  await expect(field).toBeHidden();
+  await expectPressed('Narrador', 'Muito largo');
+  expect((await labelsOf(page))[0]).toMatchObject({ shape: 'speech', text: 'Olá!' });
+
+  // Refazer reopens it: the panel shows the balloon again, so its choices can be changed.
+  await choose(page, 'Refazer');
+  await expect(field).toBeVisible();
+  await expect(field).toHaveValue('Olá! mundo');
+  await expectPressed('Balão de fala', 'Estreito');
+  await choose(page, 'Narrador');
+  await choose(page, 'Largo');
+  await choose(page, 'Pronto');
+  await expect(field).toBeHidden();
+  let labels = await labelsOf(page);
+  expect(labels).toHaveLength(1);
+  expect(labels[0]).toMatchObject({ kind: 'balloon', shape: 'box', width: 'wide', text: 'Olá! mundo' });
+  // Both were choices made in the panel: they are the last ones, for the next label too.
+  await expectPressed('Narrador', 'Largo');
+
+  // The same when the writing was cancelled: Desfazer brings it back with its own choices.
+  await choose(page, 'Grito');
+  await choose(page, 'Muito largo');
+  await page.waitForTimeout(600);
+  await tap(page, 800, 300);
+  await expectPressed('Narrador', 'Largo');
+  await choose(page, 'Escrever');
+  await expect(field).toBeFocused();
+  await page.keyboard.press('End');
+  await page.keyboard.type(' inteiro');
+  await page.keyboard.press('Escape');
+  await expect(field).toBeHidden();
+  await expectPressed('Grito', 'Muito largo');
+  await choose(page, 'Desfazer');
+  await expect(field).toBeVisible();
+  await expect(field).toHaveValue('Olá! mundo inteiro');
+  await expectPressed('Narrador', 'Largo');
+  await choose(page, 'Refazer');
+  await expect(field).toBeHidden();
+  await expectPressed('Grito', 'Muito largo');
+  expect((await labelsOf(page))[0]).toMatchObject({ shape: 'box', width: 'wide', text: 'Olá! mundo' });
+
+  // A new label too: it comes back with the choices it was made with, not with the ones chosen since.
+  await tap(page, 800, 900);
+  await expect(field).toBeFocused();
+  await page.keyboard.type('Ai!');
+  await choose(page, 'Desfazer');
+  await expect(field).toBeHidden();
+  await choose(page, 'Pensamento');
+  await choose(page, 'Estreito');
+  await choose(page, 'Refazer');
+  await expect(field).toBeVisible();
+  await expect(field).toHaveValue('Ai!');
+  await expectPressed('Grito', 'Muito largo');
+  await choose(page, 'Pronto');
+  labels = await labelsOf(page);
+  expect(labels).toHaveLength(2);
+  expect(labels[1]).toMatchObject({ kind: 'balloon', shape: 'shout', width: 'wider', text: 'Ai!' });
+  await expectPressed('Pensamento', 'Estreito');
+});

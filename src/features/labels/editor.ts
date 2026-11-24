@@ -210,9 +210,17 @@ export class LabelEditor {
 
   /** Show the selected label's own font, size, kind and colour in the options panel. */
   private syncPanelFrom(id: string) {
-    const app = this.app;
     const label = this.known.find(item => item.id === id);
-    if (!app || !label || this.selectedId !== id) return;
+    if (label && this.selectedId === id) this.showChoicesOf(label);
+  }
+
+  /**
+   * Show a label's own choices in the panel: the selected label, or the one being written. The
+   * choices for the next label are kept aside until this one is let go.
+   */
+  private showChoicesOf(label: LabelObject) {
+    const app = this.app;
+    if (!app) return;
     const { options } = app.store.get();
     const nearest = labelSizes.reduce((best, step) => Math.abs(step - label.size) < Math.abs(best - label.size) ? step : best);
     this.creation ??= { ...readLabelOptions(app.store.get()), color: app.store.get().color };
@@ -369,6 +377,7 @@ export class LabelEditor {
     const center = balloons.has(variantOf(label)) ? centerOf(layoutOf(label).bounds) : undefined;
     this.session = { label: structuredClone(label), isNew: false, center };
     this.selectedId = id;
+    this.showChoicesOf(this.session.label);
     layer.field.open(label.text);
     this.repaint();
     this.app?.say(words.typing);
@@ -408,6 +417,9 @@ export class LabelEditor {
     if (app.tool.id !== 'label') return;
     this.session = structuredClone(session);
     this.selectedId = session.label.id;
+    // Desfazer or Refazer reopened the writing: the panel had gone back to the choices for the next
+    // label when it closed. It shows this label again, so that its choices can be seen and changed.
+    this.showChoicesOf(this.session.label);
     this.layer?.field.open(session.label.text);
     this.repaint();
     app.say(words.typing);
