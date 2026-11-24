@@ -150,3 +150,41 @@ test('«Largura do balão» widens a balloon when it is made, selected or being 
   await expect(page.getByRole('dialog')).toHaveCount(0);
   expect((await labelsOf(page)).map(label => label.width)).toEqual(['wider', 'wide', undefined]);
 });
+
+test('the panel follows the selected balloon through Desfazer and Refazer', async ({ page }) => {
+  await ready(page);
+  await choose(page, 'Legenda');
+  await choose(page, 'Balão de fala');
+  await tap(page, 800, 400);
+  await page.keyboard.type(question);
+  await choose(page, 'Pronto');
+  await tap(page, 800, 400);
+  await expect(control(page, 'Estreito')).toHaveAttribute('aria-pressed', 'true');
+  await choose(page, 'Largo');
+  expect((await labelsOf(page))[0].width).toBe('wide');
+
+  await choose(page, 'Desfazer');
+  expect((await labelsOf(page))[0].width).toBeUndefined();
+  await expect(control(page, 'Estreito')).toHaveAttribute('aria-pressed', 'true');
+  await expect(control(page, 'Largo')).toHaveAttribute('aria-pressed', 'false');
+  // The choice can be made again straight away.
+  await choose(page, 'Largo');
+  expect((await labelsOf(page))[0].width).toBe('wide');
+  await choose(page, 'Desfazer');
+  await expect(control(page, 'Estreito')).toHaveAttribute('aria-pressed', 'true');
+  await choose(page, 'Refazer');
+  expect((await labelsOf(page))[0].width).toBe('wide');
+  await expect(control(page, 'Largo')).toHaveAttribute('aria-pressed', 'true');
+
+  // The same holds for the other choices of the panel: letter size and kind.
+  await choose(page, 'Máximo');
+  expect((await labelsOf(page))[0].size).toBe(108);
+  await choose(page, 'Desfazer');
+  expect((await labelsOf(page))[0].size).toBe(60);
+  await expect(control(page, 'Médio')).toHaveAttribute('aria-pressed', 'true');
+  await choose(page, 'Grito');
+  expect((await labelsOf(page))[0].shape).toBe('shout');
+  await choose(page, 'Desfazer');
+  await expect(control(page, 'Balão de fala')).toHaveAttribute('aria-pressed', 'true');
+  await expect(control(page, 'Largo')).toHaveAttribute('aria-pressed', 'true');
+});

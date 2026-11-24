@@ -1,4 +1,6 @@
-import { expect, test, type Page } from '@playwright/test';
+import { readFile, writeFile } from 'node:fs/promises';
+import { expect, test, type Page, type TestInfo } from '@playwright/test';
+import { fillDetails } from './work-details';
 
 // «Banda desenhada: 3 tiras»: three panels of 1504 × 341, at y 48, 429 and 811.
 const strips = [48, 429, 811].map(y => ({ x: 48, y, w: 1504, h: 341 }));
@@ -226,4 +228,85 @@ test('on the margin no tool shows a preview of a mark the tap would refuse', asy
   expect(await overlayInk(page)).toBeGreaterThan(0);
   await page.mouse.move(between.x, between.y);
   expect(await overlayInk(page)).toBe(0);
+});
+
+/** Open a one-panel comic whose panel was replaced in the file, as an imported work may carry any panel. */
+async function importWithPanel(page: Page, testInfo: TestInfo, name: string, panel: Area & { r: number }) {
+  await newWork(page, 'comic-1');
+  await fillDetails(page, { title: name });
+  await page.waitForFunction(() => window.__garatuja?.app.documents.hasUnsavedChanges === false);
+  await choose(page, 'Abrir');
+  const downloading = page.waitForEvent('download');
+  await page.getByRole('listitem').filter({ hasText: name }).getByRole('button', { name: 'Guardar .garatuja' }).click();
+  const path = testInfo.outputPath(name + '.garatuja');
+  await (await downloading).saveAs(path);
+  const archive = JSON.parse(await readFile(path, 'utf8'));
+  archive.works[0].pages[0].panels = [panel];
+  await writeFile(path, JSON.stringify(archive));
+  const chooser = page.waitForEvent('filechooser');
+  await choose(page, 'Importar .garatuja');
+  await (await chooser).setFiles(path);
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  expect(await page.evaluate(() => window.__garatuja!.app.documents.page.panels)).toEqual([panel]);
+}
+
+test('Texto never loses letters to a round corner: a line the corner would cut keeps the field open', async ({ page }, testInfo) => {
+  await ready(page);
+  const field = page.getByRole('textbox', { name: 'Escreve aqui' });
+  const write = async (x: number, y: number) => {
+    await tap(page, x, y);
+    await expect(field).toBeFocused();
+    await page.keyboard.type('MMMMMMMM');
+    await choose(page, 'Pousar');
+  };
+
+  // In a square panel the word fits near the top and in the middle.
+  await importWithPanel(page, testInfo, 'quadrada', { x: 100, y: 100, w: 600, h: 600, r: 0 });
+  await choose(page, 'Texto');
+  await choose(page, 'Mínimo');
+  await write(370, 190);
+  await expect(field).toBeHidden();
+  const top = (await ink(page, sheet)).count;
+  expect(top).toBeGreaterThan(1000);
+  await choose(page, 'Desfazer');
+  await write(300, 400);
+  await expect(field).toBeHidden();
+  const middle = (await ink(page, sheet)).count;
+  expect(middle).toBe(top);
+
+  // The same panel as a circle: near the top the corner would cut the last letters.
+  await importWithPanel(page, testInfo, 'redonda', { x: 100, y: 100, w: 600, h: 600, r: 300 });
+  await choose(page, 'Texto');
+  await write(370, 190);
+  await expect(field).toBeVisible();
+  await expect(field).toHaveValue('MMMMMMMM');
+  const cornered = 'O canto da vinheta corta o texto. Escolhe uma letra mais pequena ou começa mais para dentro.';
+  await expect(page.locator('.label-fit-warning')).toHaveText(cornered);
+  await expect(page.locator('.hint')).toHaveText(cornered);
+  expect((await ink(page, sheet)).count).toBe(0);
+  await choose(page, 'Cancelar');
+  await expect(field).toBeHidden();
+  // In the middle of the circle the whole word is painted: as much ink as in the square panel.
+  await write(300, 400);
+  await expect(field).toBeHidden();
+  expect((await ink(page, sheet)).count).toBe(middle);
+});
+
+test('a text draft that belongs to no panel lands inside the nearest one, never on the margin', async ({ page }) => {
+  await ready(page);
+  await newWork(page, 'comic-2');
+  // A draft kept from before the page confined drawing, or written by another device: its block starts in the gutter.
+  await page.evaluate(() => window.__garatuja!.app.documents.setWritingDraft(
+    { x: 790, y: 500, text: 'gato', font: 'Andika', size: 84, color: '#497dbb' }));
+  await choose(page, 'Texto');
+  const field = page.getByRole('textbox', { name: 'Escreve aqui' });
+  await expect(field).toBeVisible();
+  await expect(field).toHaveValue('gato');
+  await choose(page, 'Pousar');
+  await expect(field).toBeHidden();
+  const all = (await ink(page, sheet)).count;
+  expect(all).toBeGreaterThan(500);
+  const left = (await ink(page, { x: 48, y: 48, w: 732, h: 1104 })).count;
+  const right = (await ink(page, { x: 820, y: 48, w: 732, h: 1104 })).count;
+  expect([left, right].sort((a, b) => a - b)).toEqual([0, all]);
 });
