@@ -30,6 +30,12 @@ export interface Rect {
   h: number;
 }
 
+/** One comic panel of a page: a rounded rectangle in page coordinates. */
+export interface PagePanel extends Rect {
+  /** Corner radius. */
+  r: number;
+}
+
 /** A pointer sample already converted to page coordinates. */
 export interface PaintPointer extends Point {
   /** 0..1. Mouse and touch without force report 0.5. */
@@ -175,6 +181,11 @@ export interface Tool {
   usesColor: boolean;
   options?: OptionSpec[];
   manualCommit?: boolean;
+  /**
+   * On a page with comic panels, a gesture stays inside the panel where it starts.
+   * Return false for a gesture that works on the whole page or only on vector objects.
+   */
+  confined?(c: ToolContext): boolean;
   /** A tap tool ends on the first activation, including in fixed-click mode. */
   tapOnly?(c: ToolContext, p: Point): boolean;
   /** Settle state that outlives a pointer gesture before leaving the tool or taking a snapshot. */
@@ -291,6 +302,8 @@ export interface StarterDef {
   paper(ctx: CanvasRenderingContext2D, w: number, h: number): void;
   /** Optional line-art kept above the child's paint. */
   foreground?(ctx: CanvasRenderingContext2D, w: number, h: number): void;
+  /** Optional comic panels. The engine keeps each gesture inside the panel where it starts. */
+  panels?(w: number, h: number): PagePanel[];
 }
 
 /* ------------------------------------------------------------------ */
@@ -317,6 +330,10 @@ export interface PageRecord {
   text: string;
   thumb: Blob;
   writingDraft?: WritingDraft;
+  /** Comic panels declared by the starter of this page. */
+  panels?: PagePanel[];
+  /** False when the child chose to draw across the panels. Absent means each gesture stays in its panel. */
+  panelClip?: boolean;
 }
 
 export interface ProjectRecord {

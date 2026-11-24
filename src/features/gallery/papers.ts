@@ -20,7 +20,8 @@ export const paperColors: { color: string; label: L10n }[] = [
 /** Display order of the starters inside their category; unknown ids go last. */
 const order = [
   'plain', 'notebook', 'squared', 'dotted', 'frame',
-  'comic-2', 'comic-3', 'comic-4', 'comic-6', 'diagram', 'cycle', 'timeline', 'before-after', 'poster',
+  'comic-1', 'comic-2', 'comic-3', 'comic-4', 'comic-6', 'comic-1-2', 'comic-2-1', 'comic-strips-3',
+  'diagram', 'cycle', 'timeline', 'before-after', 'poster',
   'book-page', 'book-cover', 'postcard',
   'scene-meadow', 'scene-beach', 'scene-forest', 'scene-night', 'scene-sea', 'scene-space', 'scene-city', 'scene-room',
 ];

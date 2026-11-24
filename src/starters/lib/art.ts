@@ -2,7 +2,8 @@
  * Shared drawing helpers for starters. This folder is not scanned by the
  * starter registry (it only globs `src/starters/*.ts`).
  */
-import type { L10n } from '../../core/types';
+import { panelRows } from '../../core/panels';
+import type { L10n, StarterDef } from '../../core/types';
 
 export const paperCategory: L10n = { pt: 'Papel', en: 'Paper' };
 export const structureCategory: L10n = { pt: 'Estruturas', en: 'Layouts' };
@@ -49,6 +50,22 @@ export function guideStroke(ctx: CanvasRenderingContext2D, color = '#a9bfd3', wi
 export function panel(ctx: CanvasRenderingContext2D, b: Box, r = 18) {
   roundRect(ctx, b, r);
   inkStroke(ctx, 7);
+}
+
+/**
+ * A comic page. `rows[i]` is how many panels row `i` holds. The same rectangles draw the
+ * frames and tell the engine where each panel is, so drawing stays inside its panel.
+ */
+export function comic(id: string, label: L10n, rows: readonly number[]): StarterDef {
+  const panels = (w: number, h: number) => panelRows({ x: 48, y: 48, w: w - 96, h: h - 96 }, rows, 40, 18);
+  return {
+    id, label, category: structureCategory,
+    paper() {},
+    foreground(ctx, w, h) {
+      for (const box of panels(w, h)) panel(ctx, box, box.r);
+    },
+    panels,
+  };
 }
 
 /** Split an area into `cols × rows` panels separated by `gap`. */

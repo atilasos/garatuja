@@ -40,7 +40,8 @@ const opaque = (style: unknown) => typeof style !== 'string' || /^#[0-9a-f]{6}$/
 describe('starters', () => {
   it('include every structural template and eight scenes', () => {
     const ids = starters.map(starter => starter.id);
-    for (const id of ['plain', 'notebook', 'squared', 'dotted', 'frame', 'comic-2', 'comic-3', 'comic-4', 'comic-6', 'diagram',
+    for (const id of ['plain', 'notebook', 'squared', 'dotted', 'frame', 'comic-1', 'comic-2', 'comic-3', 'comic-4', 'comic-6',
+      'comic-1-2', 'comic-2-1', 'comic-strips-3', 'diagram',
       'cycle', 'timeline', 'before-after', 'poster', 'book-page', 'book-cover', 'postcard']) expect(ids).toContain(id);
     expect(starters.filter(starter => starter.category.pt === 'Cenários')).toHaveLength(8);
     expect(new Set(ids).size).toBe(ids.length);
