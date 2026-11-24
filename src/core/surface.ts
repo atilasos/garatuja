@@ -2,7 +2,8 @@ import { copyCanvas, png, viewport } from './canvas';
 import { clampRect, rgbToHex, seededRandom, unionRect } from './draw';
 import { applyDelta, capturePatch, History, HISTORY_BUDGET } from './history';
 import { basicLabels, type LabelRenderer } from './labels';
-import { CANVAS_H, CANVAS_W, type LabelObject, type L10n, type PageRecord, type Rect, type SoundId } from './types';
+import { cornerZones, intersectRect, outsideBands, panelAt, restoreOutside, snapPanel } from './panels';
+import { CANVAS_H, CANVAS_W, type LabelObject, type L10n, type PagePanel, type PageRecord, type Rect, type SoundId } from './types';
 import type { Point, ToolContext } from './types';
 
 interface ToolBindings {
@@ -15,6 +16,10 @@ interface ToolBindings {
 interface Gesture {
   solid?: { before: string; after: string };
   dirty?: Rect;
+  /** The comic panel this gesture may paint in. */
+  panel?: PagePanel;
+  /** What the gesture marked since it was last put back inside its panel. */
+  loose?: Rect;
   labels: LabelObject[];
   random(): number;
 }
@@ -31,6 +36,9 @@ export class Surface {
   private bookHistory = new History();
   private readonly histories = new Map<string, History>();
   private hasForeground = false;
+  private panels: PagePanel[] = [];
+  private confining = true;
+  private overlayClip = '';
   private labelObjects: LabelObject[] = [];
   private labelRenderer = basicLabels;
   private activeGesture?: Gesture;
@@ -60,6 +68,9 @@ export class Surface {
     }
     this.labelObjects = structuredClone(page.labels);
     this.hasForeground = foreground !== null;
+    this.panels = (page.panels ?? []).map(snapPanel);
+    this.confining = page.panelClip !== false;
+    this.clipOverlay();
     copyCanvas(this.ctx, bitmap);
     copyCanvas(this.paper, paper);
     this.foreground.clearRect(0, 0, CANVAS_W, CANVAS_H);
@@ -260,17 +271,85 @@ export class Surface {
     this.onChange();
   }
 
-  begin() {
-    if (this.activeGesture) return;
+  /** True when this page has comic panels and each gesture stays inside the one where it starts. */
+  get confines() { return this.confining && this.panels.length > 0; }
+
+  setConfining(on: boolean) {
+    this.confining = on;
+    if (!this.activeGesture) this.clipOverlay();
+  }
+
+  /** The panel that confines a gesture starting at `p`, if this page confines gestures. */
+  panelAt(p: Point) { return this.confines ? panelAt(this.panels, p) : undefined; }
+
+  /** Show hover previews cut as a gesture starting on `panel` would leave them. */
+  previewPanel(panel?: PagePanel) {
+    if (!this.activeGesture) this.clipOverlay(panel);
+  }
+
+  private clipOverlay(panel?: PagePanel) {
+    const share = (value: number, total: number) => +(value / total * 100).toFixed(3) + '%';
+    const clip = panel ? `inset(${share(panel.y, CANVAS_H)} ${share(CANVAS_W - panel.x - panel.w, CANVAS_W)} ` +
+      `${share(CANVAS_H - panel.y - panel.h, CANVAS_H)} ${share(panel.x, CANVAS_W)} ` +
+      `round ${share(panel.r, CANVAS_W)} / ${share(panel.r, CANVAS_H)})` : '';
+    if (clip === this.overlayClip) return;
+    this.overlayClip = clip;
+    this.overlay.canvas.style.clipPath = clip;
+  }
+
+  /** Start a gesture. With `panel`, whatever it paints outside that panel is put back. */
+  begin(panel?: PagePanel) {
+    const open = this.activeGesture;
+    if (open) {
+      // Texto lands inside the gesture of the tap that closes it: an open gesture that has
+      // painted nothing yet can still be given its panel.
+      if (panel && !open.dirty) {
+        open.panel = panel;
+        this.clipOverlay(panel);
+      }
+      return;
+    }
     copyCanvas(this.snapshot, this.ctx.canvas);
-    this.activeGesture = { labels: structuredClone(this.labelObjects), random: seededRandom(++this.seed) };
+    this.activeGesture = { labels: structuredClone(this.labelObjects), random: seededRandom(++this.seed), panel };
+    this.clipOverlay(panel);
+  }
+
+  /**
+   * Put back what the current gesture painted outside its panel. Works on pixels, so it
+   * holds for tools that write image data as well as for those that draw paths.
+   */
+  confine(everything = false) {
+    const gesture = this.activeGesture;
+    const panel = gesture?.panel;
+    if (!gesture || !panel) return;
+    const marked = everything ? gesture.dirty : gesture.loose;
+    gesture.loose = undefined;
+    const area = marked && clampRect(marked);
+    if (!area?.w || !area.h) return;
+    const ctx = this.ctx;
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.globalAlpha = 1;
+    ctx.globalCompositeOperation = 'source-over';
+    for (const { x, y, w, h } of outsideBands(area, panel)) ctx.drawImage(this.snapshot.canvas, x, y, w, h, x, y, w, h);
+    ctx.restore();
+    for (const zone of cornerZones(area, panel)) {
+      const pixels = ctx.getImageData(zone.x, zone.y, zone.w, zone.h);
+      restoreOutside(pixels.data, this.snapshot.getImageData(zone.x, zone.y, zone.w, zone.h).data, zone, panel);
+      ctx.putImageData(pixels, zone.x, zone.y);
+    }
   }
 
   commit() {
     const gesture = this.activeGesture;
     if (!gesture) return;
+    if (gesture.panel && gesture.dirty) {
+      this.confine(true);
+      gesture.dirty = intersectRect(clampRect(gesture.dirty), gesture.panel);
+    }
     this.activeGesture = undefined;
     this.clearOverlay();
+    this.clipOverlay();
     const bitmap = gesture.dirty && !gesture.solid ? capturePatch(this.snapshot, this.ctx, gesture.dirty) : undefined;
     const labels = JSON.stringify(gesture.labels) === JSON.stringify(this.labelObjects)
       ? undefined : { before: gesture.labels, after: structuredClone(this.labelObjects) };
@@ -286,6 +365,7 @@ export class Surface {
     const gesture = this.activeGesture;
     if (!gesture) return;
     this.activeGesture = undefined;
+    this.clipOverlay();
     const rect = gesture.dirty ? clampRect(gesture.dirty) : undefined;
     if (rect?.w && rect.h) this.ctx.putImageData(this.snapshot.getImageData(rect.x, rect.y, rect.w, rect.h), rect.x, rect.y);
     this.labelObjects = gesture.labels;
@@ -297,8 +377,10 @@ export class Surface {
   context(bindings: ToolBindings): ToolContext {
     const foreground = () => this.hasForeground ? this.foreground.canvas : null;
     const mark = (rect: Rect) => {
-      if (!this.activeGesture) return;
-      this.activeGesture.dirty = this.activeGesture.dirty ? unionRect(this.activeGesture.dirty, rect) : rect;
+      const gesture = this.activeGesture;
+      if (!gesture) return;
+      gesture.dirty = gesture.dirty ? unionRect(gesture.dirty, rect) : rect;
+      if (gesture.panel) gesture.loose = gesture.loose ? unionRect(gesture.loose, rect) : rect;
     };
     const idleRandom = seededRandom(0);
     return {
@@ -313,7 +395,8 @@ export class Surface {
       markSolidChange: (before, after) => {
         if (!this.activeGesture || before === after) return;
         mark({ x: 0, y: 0, w: CANVAS_W, h: CANVAS_H });
-        this.activeGesture.solid = { before, after };
+        // A confined gesture changes one panel, never the whole sheet.
+        if (!this.activeGesture.panel) this.activeGesture.solid = { before, after };
       },
       clearOverlay: () => this.clearOverlay(),
       commit: () => this.commit(),

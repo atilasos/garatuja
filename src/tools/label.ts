@@ -113,6 +113,8 @@ export default {
     }
   },
   cancel() { drag = undefined; },
+  // Labels are objects above the drawing: they may sit across panels and margins.
+  confined: () => false,
   key(event) {
     if ((event.key !== 'Delete' && event.key !== 'Backspace') || !labelEditor.selectedId || labelEditor.session) return false;
     labelEditor.remove(labelEditor.selectedId);

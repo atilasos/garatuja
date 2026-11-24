@@ -42,6 +42,11 @@ export default {
     const effect = magic.get(c.opt('effect'));
     return Boolean(effect?.whole && (!effect.stroke || c.opt('whole')));
   },
+  // Whole-sheet effects keep changing the whole sheet; brushed effects stay in their comic panel.
+  confined(c) {
+    const effect = magic.get(c.opt('effect'));
+    return !(effect?.whole && (!effect.stroke || c.opt('whole')));
+  },
   down(p, c) {
     const effect = magic.get(c.opt('effect'));
     if (!effect) return;

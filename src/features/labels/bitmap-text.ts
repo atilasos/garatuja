@@ -1,7 +1,8 @@
 import { t } from '../../core/i18n';
 import { clamp, fontMetrics, layoutPlain, longestWordWidth, measureContext } from '../../core/labels';
+import { outsidePanels } from '../../core/panels';
 import type { State } from '../../core/store';
-import { CANVAS_H, CANVAS_W, type L10n, type Point, type Rect, type ToolContext, type WritingDraft } from '../../core/types';
+import { CANVAS_H, CANVAS_W, type L10n, type PagePanel, type Point, type Rect, type ToolContext, type WritingDraft } from '../../core/types';
 import { ensureGlyphs } from '../../fonts/load';
 import { fontDefs } from '../../fonts/stacks';
 import type { App } from '../../ui/app';
@@ -38,6 +39,8 @@ export class BitmapText {
   private layer?: LabelLayer;
   private ctx?: ToolContext;
   private session?: Point;
+  /** The comic panel the text was started in: it wraps and is cut at that panel. */
+  private panel?: PagePanel;
   private active = false;
   private barKey = '';
   private buttons: HTMLElement[] = [];
@@ -95,11 +98,19 @@ export class BitmapText {
     const layer = this.layer;
     if (!app || !layer) return;
     if (!this.finish()) return;
+    const panel = app.surface.panelAt(p);
+    if (app.surface.confines && !panel) {
+      app.say(outsidePanels);
+      app.input.cancel();
+      return;
+    }
     this.wire();
     const { font, size } = values(app.store.get());
     const { lineHeight } = fontMetrics(font, size, measureContext());
+    this.panel = panel;
+    const { left, right } = this.limits();
     this.session = {
-      x: clamp(p.x, edge, CANVAS_W - edge - Math.max(size * 6, 360)),
+      x: clamp(p.x, left + edge, Math.max(left + edge, right - edge - Math.max(size * 6, 360))),
       y: clamp(p.y - lineHeight / 2, 8, CANVAS_H - lineHeight - 8),
     };
     layer.field.open('');
@@ -119,6 +130,11 @@ export class BitmapText {
 
   get typing() { return this.session !== undefined; }
 
+  /** The horizontal room for the text: its comic panel, or the whole sheet. */
+  private limits() {
+    return this.panel ? { left: this.panel.x, right: this.panel.x + this.panel.w } : { left: 0, right: CANVAS_W };
+  }
+
   private geometry() {
     const app = this.app;
     const session = this.session;
@@ -127,10 +143,11 @@ export class BitmapText {
     const ctx = measureContext();
     fontMetrics(v.font, v.size, ctx);
     const wordWidth = longestWordWidth(this.layer?.field.value ?? '', word => ctx.measureText(word).width);
-    const margin = wordWidth + 8 > CANVAS_W - edge * 2 ? 0 : edge;
-    const minimum = Math.min(CANVAS_W, Math.max(v.size * 2, 360, Math.ceil(wordWidth) + 8));
-    const x = Math.min(session.x, CANVAS_W - margin - minimum);
-    const maxWidth = CANVAS_W - margin - x;
+    const { left, right } = this.limits();
+    const margin = wordWidth + 8 > right - left - edge * 2 ? 0 : edge;
+    const minimum = Math.min(right - left, Math.max(v.size * 2, 360, Math.ceil(wordWidth) + 8));
+    const x = Math.max(left, Math.min(session.x, right - margin - minimum));
+    const maxWidth = right - margin - x;
     return { v, maxWidth, session: { ...session, x } };
   }
 
@@ -217,6 +234,8 @@ export class BitmapText {
     app.setOption('font', draft.font);
     app.setOption('size', draft.size);
     app.setColor(draft.color);
+    const { lineHeight } = fontMetrics(draft.font, draft.size, measureContext());
+    this.panel = app.surface.panelAt({ x: draft.x, y: draft.y + lineHeight / 2 });
     this.session = { x: draft.x, y: draft.y };
     this.layer.field.open(draft.text);
     this.restyle();
@@ -226,6 +245,7 @@ export class BitmapText {
   private close() {
     if (!this.session) return;
     this.session = undefined;
+    this.panel = undefined;
     this.layer?.field.close();
     this.layer?.setBar([]);
   }
@@ -261,6 +281,7 @@ export class BitmapText {
     const app = this.app;
     const g = this.geometry();
     const ctx = this.ctx;
+    const panel = this.panel;
     if (!layer || !app || !g || !ctx) return false;
     const text = layer.field.value.replace(/\s+$/, '');
     const plain = layoutPlain(text, g.v.font, g.v.size, g.maxWidth, measureContext());
@@ -273,7 +294,7 @@ export class BitmapText {
     app.documents.setWritingDraft();
     if (!text.trim()) return false;
     const surface = app.surface;
-    surface.begin();
+    surface.begin(panel);
     const paint = surface.ctx;
     paint.save();
     paint.font = plain.font;

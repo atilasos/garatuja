@@ -19,7 +19,9 @@ export function createPage(color = '#ffffff', starter?: StarterDef): PageRecord 
   const bitmap = png(paper.canvas);
   const thumbnail = png(thumb.canvas);
   const foreground = top && png(top.canvas);
-  return { id: crypto.randomUUID(), bitmap, paper: bitmap, thumb: thumbnail, foreground, labels: [], text: '' };
+  const panels = starter?.panels?.(CANVAS_W, CANVAS_H);
+  return { id: crypto.randomUUID(), bitmap, paper: bitmap, thumb: thumbnail, foreground, labels: [], text: '',
+    ...(panels?.length ? { panels } : {}) };
 }
 
 export function createProject(page: PageRecord): ProjectRecord {
@@ -112,6 +114,18 @@ export class Documents {
     const { project, pageId } = this.store.get();
     if (JSON.stringify(this.page.writingDraft) === JSON.stringify(draft)) return;
     this.store.set({ project: { ...project, pages: project.pages.map(page => page.id === pageId ? { ...page, writingDraft: draft } : page) } });
+    this.schedule();
+  }
+
+  /** Keep each gesture inside the comic panel where it starts, or let the child draw across panels. */
+  confineToPanels(on: boolean) {
+    if (this.store.get().busy || !this.page.panels?.length || (this.page.panelClip !== false) === on) return;
+    // Work that is still open lands under the rule it was started with.
+    this.input.flushPending();
+    const { project, pageId } = this.store.get();
+    this.store.set({ project: { ...project,
+      pages: project.pages.map(page => page.id === pageId ? { ...page, panelClip: on ? undefined : false } : page) } });
+    this.surface.setConfining(on);
     this.schedule();
   }
 
