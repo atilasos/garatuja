@@ -100,7 +100,7 @@ Pingo · Ouvir · Som · Definições
 | Linhas | `lines` | reta com qualquer pincel e o espaçamento escolhido em Pintar; Shift = ângulos de 15° |
 | Formas | `shapes` | quadrado, retângulo, círculo, elipse, triângulo, pentágono, hexágono, octógono, losango, estrelas 5/6 pontas, coração, seta; cheio/contorno; do centro/do canto; rodar |
 | Texto | `text` | escreve no bitmap; fontes: Andika, manuscrita escolar (Playwrite PT), título, máquina de escrever; tamanhos; o bloco sobe e desloca-se para a esquerda para caber na folha. A largura respeita a palavra mais longa até ao limite da folha. O aviso aparece quando o bloco excede a folha; opção Só maiúsculas em toda a interface |
-| Legenda | `label` | texto que continua editável (mover, reescrever, apagar). Em clique fixo, Só texto e Narrador abrem ao primeiro toque numa zona livre. Mover uma legenda ou a sua pega continua a usar dois cliques. Pronto mantém aberto o campo se o texto exceder a folha e liberta a seleção quando a edição é aceite; **seta de legenda** e **número** para esquemas de texto informativo; **balões** de fala/pensamento/grito para narrativa. **Largura do balão** (Estreito, Largo, Muito largo) aparece para os balões e para o Narrador: o texto muda de linha a 1, 1,7 ou 2,6 vezes a largura de sempre, até 80 % da largura da folha e sem o balão sair dela. Aplica-se ao balão novo, ao selecionado e ao que está a ser escrito |
+| Legenda | `label` | texto que continua editável (mover, reescrever, apagar). Em clique fixo, Só texto e Narrador abrem ao primeiro toque numa zona livre. Mover uma legenda ou a sua pega continua a usar dois cliques. Pronto mantém aberto o campo se o texto exceder a folha e liberta a seleção quando a edição é aceite; **seta de legenda** e **número** para esquemas de texto informativo; **balões** de fala/pensamento/grito para narrativa. **Largura do balão** (Estreito, Largo, Muito largo) aparece para os balões e para o Narrador: o texto muda de linha a 1, 1,7 ou 2,6 vezes a largura de sempre, até 80 % da largura da folha e sem o balão sair dela. Aplica-se ao balão novo, ao selecionado e ao que está a ser escrito. Depois de Desfazer ou Refazer, o painel volta a mostrar a letra, o tamanho, o tipo, a cor e a largura da legenda selecionada |
 | Encher | `fill` | sólido, gradiente linear, radial, padrões, Pincel com cinco tamanhos, limitado à zona tocada e Apagar zona para repor o papel; tolerância que respeita linhas do modelo |
 | Magia | `magic` | ≥ 60 efeitos (`MagicEffect`) em 5 categorias: pintar, cor, distorcer, padrões, página inteira |
 | Borracha | `eraser` | redonda/quadrada, 5 tamanhos; repõe o papel |
@@ -131,8 +131,9 @@ inteira, o interruptor Em toda a folha fica junto dos tamanhos.
   pincéis de Magia ficam dentro da vinheta onde o gesto começa, incluindo os cantos arredondados. A
   pré-visualização mostra o mesmo corte. Na margem não há pré-visualização. O Texto muda de linha na moldura da
   vinheta e o bloco sobe à medida que cresce. Se não couber inteiro na vinheta, o campo fica aberto com o aviso
-  «Não cabe na vinheta. Escolhe uma letra mais pequena.» e nada é pintado. Um texto cancelado ou guardado em
-  rascunho volta à vinheta onde foi começado. Os píxeis exteriores são repostos depois de cada amostra do
+  «Não cabe na vinheta. Escolhe uma letra mais pequena.» e nada é pintado. O mesmo acontece quando um canto
+  arredondado cortaria uma linha: o aviso diz «O canto da vinheta corta o texto.» Um texto cancelado ou guardado em
+  rascunho volta à vinheta onde foi começado. Um rascunho sem vinheta de origem vai para a vinheta mais próxima. Os píxeis exteriores são repostos depois de cada amostra do
   ponteiro, para os efeitos que leem o desenho darem o mesmo resultado em qualquer navegador. Legenda, Mover e os
   efeitos de Magia em toda a folha continuam a atuar sobre a folha inteira: um balão pode sair da vinheta e um
   recorte pode passar de uma vinheta para outra. Um gesto que começa na margem ou entre vinhetas não pinta e o
@@ -160,7 +161,8 @@ inteira, o interruptor Em toda a folha fica junto dos tamanhos.
   anterior abre o ficheiro e ignora esses campos. A importação avalia cada vinheta já arredondada ao píxel e
   recusa as que ficam fora da folha, as que têm medidas inválidas ou menos de 48 px de lado, e mais de 24 por
   página. As legendas podem levar o campo opcional `width` e o rascunho de texto o campo opcional `anchor`,
-  validados da mesma forma.
+  validados da mesma forma. Numa página com o recorte ligado, a importação recusa um `anchor` fora de todas as
+  vinhetas. Um balão com `width` que saia da folha é reposto dentro dela ao importar, com a sua cauda.
 
 ## 6. Área do professor
 

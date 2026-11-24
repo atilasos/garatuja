@@ -199,6 +199,15 @@ O codificador GIF fica num worker separado. As licenças carregam ao abrir Créd
 - `npm run check` → tipos, lint, 307 testes unitários em 18 ficheiros e build passaram — 2026-11-24
 - `E2E_PORT=4321 npx playwright test` → 416 testes passaram e 9 ficaram fora da execução normal, em 4,6 min — 2026-11-24
 
+### Segunda revisão independente
+
+- Cantos arredondados → numa vinheta importada de 600 × 600 com raio 300, `MMMMMMMM` junto ao topo ficou no campo com o aviso «O canto da vinheta corta o texto». Ao centro pousou com a mesma tinta que na vinheta de raio zero. Antes da correção o campo fechava e a moldura cortava as letras — 2026-11-24
+- Painel da Legenda → depois de aplicar Largo e desfazer, Estreito voltou a ficar ativo e Largo pôde ser escolhido de novo. O mesmo com o tamanho e o tipo. Antes da correção o painel continuava em Largo — 2026-11-24
+- Balão largo importado → um balão de tamanho 60 em x 1000 com `width: "wider"` acabava em x 2420 com a régua dos testes. A importação repô-lo dentro da folha, com a cauda. Os balões sem `width` ficaram onde estavam — 2026-11-24
+- Rascunho sem vinheta → um rascunho com o bloco entre duas vinhetas pousou inteiro dentro da mais próxima. Antes pintava na margem. A importação passou a recusar um `anchor` num canto cortado ou na margem de uma página com o recorte ligado — 2026-11-24
+- `npm run check` → tipos, lint, 309 testes unitários em 18 ficheiros e build passaram — 2026-11-24
+- `E2E_PORT=4322 npx playwright test` → 419 testes passaram e 9 ficaram fora da execução normal, em 4,8 min — 2026-11-24
+
 ## Limitações observadas
 
 - Usei Chromium automatizado com ratos, teclados, toque e caneta simulados. A prova de autonomia de crianças, o toque num dispositivo físico e o tempo num Chromebook real continuam por verificar.
