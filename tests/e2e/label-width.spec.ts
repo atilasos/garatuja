@@ -188,3 +188,73 @@ test('the panel follows the selected balloon through Desfazer and Refazer', asyn
   await expect(control(page, 'Balão de fala')).toHaveAttribute('aria-pressed', 'true');
   await expect(control(page, 'Largo')).toHaveAttribute('aria-pressed', 'true');
 });
+
+test('a new label takes the last choices made in the panel, not those of the last label selected', async ({ page }) => {
+  await ready(page);
+  const color = () => page.evaluate(() => window.__garatuja!.app.store.get().color);
+  await choose(page, 'Legenda');
+  await choose(page, 'Balão de fala');
+  await tap(page, 800, 300);
+  await page.keyboard.type(question);
+  await choose(page, 'Pronto');
+  const old = (await labelsOf(page))[0];
+  expect(old).toMatchObject({ size: 60, font: 'Andika', shape: 'speech' });
+  expect(old.width).toBeUndefined();
+
+  // The choices for the next label: very wide, large blue handwriting in a narrator box.
+  await choose(page, 'Narrador');
+  await choose(page, 'Muito largo');
+  await choose(page, 'Grande');
+  await choose(page, 'Letra manuscrita');
+  await choose(page, 'Azul');
+  const chosen = await color();
+
+  // While the old balloon is selected the panel shows its choices.
+  await tap(page, 800, 300);
+  await expect(control(page, 'Estreito')).toHaveAttribute('aria-pressed', 'true');
+  await expect(control(page, 'Balão de fala')).toHaveAttribute('aria-pressed', 'true');
+  await expect(control(page, 'Médio')).toHaveAttribute('aria-pressed', 'true');
+  await expect(control(page, 'Letra de imprensa')).toHaveAttribute('aria-pressed', 'true');
+  expect(await color()).toBe(old.color);
+
+  // Letting go of it brings back the choices for the next label, and the old balloon is untouched.
+  await tap(page, 1450, 1100);
+  await expect(control(page, 'Muito largo')).toHaveAttribute('aria-pressed', 'true');
+  await expect(control(page, 'Narrador')).toHaveAttribute('aria-pressed', 'true');
+  await expect(control(page, 'Grande')).toHaveAttribute('aria-pressed', 'true');
+  await expect(control(page, 'Letra manuscrita')).toHaveAttribute('aria-pressed', 'true');
+  expect(await color()).toBe(chosen);
+  expect((await labelsOf(page))[0]).toEqual(old);
+  await tap(page, 800, 900);
+  await page.keyboard.type('Entretanto, na sala ao lado.');
+  await choose(page, 'Pronto');
+  let labels = await labelsOf(page);
+  expect(labels).toHaveLength(2);
+  expect(labels[0]).toEqual(old);
+  expect(labels[1]).toMatchObject({ kind: 'balloon', shape: 'box', width: 'wider', size: 80, font: 'Playwrite PT', color: chosen });
+
+  // A choice made while a label is selected changes that label and is the last choice made:
+  // the next label takes it too. (Two taps on a label within half a second open it for writing: wait.)
+  await page.waitForTimeout(600);
+  await tap(page, 800, 300);
+  await expect(control(page, 'Estreito')).toHaveAttribute('aria-pressed', 'true');
+  await choose(page, 'Largo');
+  expect((await labelsOf(page))[0].width).toBe('wide');
+  await tap(page, 1450, 1100);
+  await expect(control(page, 'Largo')).toHaveAttribute('aria-pressed', 'true');
+  await expect(control(page, 'Narrador')).toHaveAttribute('aria-pressed', 'true');
+  await expect(control(page, 'Grande')).toHaveAttribute('aria-pressed', 'true');
+  expect(await color()).toBe(chosen);
+
+  // Leaving the tool with a label selected lets go of it as well.
+  await page.waitForTimeout(600);
+  await tap(page, 800, 300);
+  await expect(control(page, 'Balão de fala')).toHaveAttribute('aria-pressed', 'true');
+  await choose(page, 'Pintar');
+  expect(await color()).toBe(chosen);
+  await choose(page, 'Legenda');
+  await expect(control(page, 'Narrador')).toHaveAttribute('aria-pressed', 'true');
+  await expect(control(page, 'Largo')).toHaveAttribute('aria-pressed', 'true');
+  labels = await labelsOf(page);
+  expect(labels[0]).toMatchObject({ shape: 'speech', width: 'wide', size: 60, color: old.color });
+});

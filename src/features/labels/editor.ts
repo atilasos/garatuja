@@ -75,6 +75,11 @@ export class LabelEditor {
   private known: readonly LabelObject[] = [];
   private mode: LayerMode = 'none';
   private suppress = false;
+  /**
+   * The choices the child made in the panel for the next label. They are kept aside while a
+   * label is selected, because the panel then shows that label's own choices.
+   */
+  private creation?: ReturnType<typeof readLabelOptions> & { color: string };
   private warning?: HTMLElement;
   private barKey = '';
   private barButtons: HTMLElement[] = [];
@@ -142,6 +147,7 @@ export class LabelEditor {
   deactivate() {
     this.flush();
     this.selectedId = undefined;
+    this.showCreation();
     this.mode = 'none';
     this.layer?.setMode('none');
   }
@@ -207,6 +213,7 @@ export class LabelEditor {
     if (!app || !label || this.selectedId !== id) return;
     const { options } = app.store.get();
     const nearest = labelSizes.reduce((best, step) => Math.abs(step - label.size) < Math.abs(best - label.size) ? step : best);
+    this.creation ??= { ...readLabelOptions(app.store.get()), color: app.store.get().color };
     this.suppress = true;
     try {
       app.store.set({
@@ -224,12 +231,42 @@ export class LabelEditor {
     }
   }
 
+  /**
+   * No label is selected any more: the panel goes back to the choices for the next label. A label
+   * never leaves its own choices behind, so what the child chose is what the next label gets.
+   */
+  private showCreation() {
+    const app = this.app;
+    const creation = this.creation;
+    if (!app || !creation || this.selectedId) return;
+    this.creation = undefined;
+    const { options } = app.store.get();
+    this.suppress = true;
+    try {
+      app.store.set({
+        color: creation.color,
+        options: {
+          ...options,
+          '@font': { ...options['@font'], font: creation.font },
+          label: { ...options.label, size: creation.size, type: creation.type, width: creation.width ?? 'normal' },
+        },
+      });
+    } finally {
+      this.suppress = false;
+    }
+  }
+
   /** The child changed font, size, kind or colour: apply it to the label being edited or selected. */
   private applyOptions(state: State, previous: State) {
     const target = this.session?.label ?? this.selected();
     if (!target) return;
     const was = readLabelOptions(previous);
     const now = readLabelOptions(state);
+    // A choice made in the panel is the last choice made, also for the next label.
+    if (this.creation) {
+      const changed = Object.fromEntries(Object.entries(now).filter(([key, value]) => value !== was[key as keyof typeof was]));
+      Object.assign(this.creation, changed, state.color !== previous.color ? { color: state.color } : {});
+    }
     const patch: Partial<LabelObject> = {};
     if (now.font !== was.font) patch.font = now.font;
     if (now.size !== was.size) patch.size = now.size;
@@ -520,6 +557,8 @@ export class LabelEditor {
 
   /** Bring selection outline, handle, tab stops, bar and field in line with the labels. */
   syncChrome() {
+    // Selection ends in several ways (a tap on a free spot, Pronto, Apagar, another page): all of them pass here.
+    if (!this.selectedId && this.creation) queueMicrotask(() => this.showCreation());
     const layer = this.layer;
     if (!layer || this.mode !== 'label') return;
     const list = this.effective(this.known);
