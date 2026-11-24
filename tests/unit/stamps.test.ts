@@ -2,6 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { basename } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { stamps } from '../../src/core/registry';
+import { stampSizes } from '../../src/tools/stamp';
 import { catalog } from '../../src/stamps/noto/catalog';
 import { outline, outlineBounds, removePaper, tracePath } from '../../src/stamps/ui/cutout';
 import type { Point } from '../../src/core/types';
@@ -59,6 +60,13 @@ describe('stamp additions', () => {
     expect(names.filter((name, index) => names.indexOf(name) !== index)).toEqual([]);
     // The check mark that takes the chosen colour was already in the library.
     expect(byName.get('Visto')).toMatchObject({ category: { pt: 'Setas e símbolos' }, tintable: true });
+  });
+
+  it('keeps the five stamp sizes and adds a larger one for close-ups', () => {
+    expect(stampSizes.slice(0, 5)).toEqual([60, 115, 190, 295, 415]);
+    expect(stampSizes).toHaveLength(6);
+    expect(stampSizes[5]).toBeGreaterThanOrEqual(600);
+    expect(stampSizes[5]).toBeLessThanOrEqual(700);
   });
 });
 

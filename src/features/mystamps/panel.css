@@ -12,7 +12,7 @@
 .stamp-empty { margin: 4px 0; font-size: .86rem; }
 .stamp-transforms { border-top: 1px solid var(--edge); padding-top: 8px; }
 .stamp-transforms .option-title { margin: 0; }
-.stamp-sizes { display: grid; grid-template-columns: repeat(5, minmax(48px, 1fr)); gap: 1px; }
+.stamp-sizes { display: grid; grid-template-columns: repeat(6, minmax(48px, 1fr)); gap: 1px; }
 .stamp-sizes .stamp-size { min-height: max(52px, var(--target)); padding: 0; flex-direction: column; gap: 0; }
 .stamp-size .icon { width: 28px; height: 28px; }
 .stamp-size .button-label { font-size: .58rem; letter-spacing: -.02em; }
@@ -60,20 +60,25 @@
   .stamp-thumbnail { height: 27px; }
 }
 @media (orientation: portrait) and (min-width: 700px) {
-  .options-fixed:has(.stamp-transforms) { grid-template-columns: 245px minmax(0, 1fr) 95px auto; }
+  .options-fixed:has(.stamp-transforms) { grid-template-columns: 293px minmax(0, 1fr) 95px auto; }
   .options-fixed .stamp-actions { grid-row: 1; grid-column: 2; }
   .options-fixed .stamp-angle { grid-row: 1; grid-column: 3; }
   .options-fixed .stamp-library-header { grid-row: 1; grid-column: 4; }
-  .options-fixed:has(.stamp-transforms):not(:has(.stamp-actions)) { grid-template-columns: 245px auto; }
+  .options-fixed:has(.stamp-transforms):not(:has(.stamp-actions)) { grid-template-columns: 293px auto; }
 }
 @media (max-width: 540px) {
-  .options-fixed:has(.stamp-transforms) { grid-template-columns: minmax(0, 1fr) 88px; }
+  .options-fixed:has(.stamp-transforms) { grid-template-columns: minmax(0, 1fr) 76px; }
   .stamp-categories-button { flex-direction: column; font-size: .7rem; padding-inline: 2px; gap: 2px; }
+  .uppercase .stamp-categories-button { font-size: .6rem; letter-spacing: -.02em; }
   .stamp-categories-button .icon { width: 21px; height: 21px; }
   .options-fixed .stamp-angle-slider { min-width: 0; }
   .options-scroll .stamp-gallery { grid-template-columns: repeat(auto-fit, minmax(100px, 1fr)); }
 }
 @media (orientation: landscape) and (min-width: 801px) {
+  /* The side panel is too narrow for six 48 px targets in a row: two rows of three. */
+  .stamp-sizes { grid-template-columns: repeat(3, minmax(48px, 1fr)); }
+  /* The second row takes the place of the heading. Each button names its size and the row is labelled «Tamanho». */
+  .stamp-transforms > .option-title:first-child { display: none; }
   .stamp-actions { grid-template-columns: repeat(4, minmax(48px, 1fr)); }
   .stamp-actions .stamp-transform { font-size: .65rem; }
   .uppercase .stamp-actions .stamp-transform { font-size: .57rem; }
