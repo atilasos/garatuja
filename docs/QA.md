@@ -177,6 +177,16 @@ O codificador GIF fica num worker separado. As licenças carregam ao abrir Créd
 - Três execuções consecutivas de `npm run e2e` → 400 testes passaram e 9 ficaram fora da execução normal em cada uma. As três execuções duraram 4,4 min, 4,6 min e 4,6 min — 2026-11-23
 - Regeneração das capturas → 163 testes passaram em 2,3 min. Foram revistas as 25 imagens alteradas ou novas, incluindo a [legenda selecionada](screens/final-legenda-selecionada-1024x768.png), o [teclado no telemóvel](screens/final-teclado-em-baixo-390x844.png) e a [pré-visualização de impressão](screens/final-impressao-1366x768.png) — 2026-11-23
 
+## Sexta ronda: banda desenhada
+
+- Vinhetas → num modelo de 2 vinhetas, um traço da esquerda para a direita pintou só a primeira. Encher, Carimbo, Formas, Linhas, Borracha, Texto e o pincel Arco-íris deixaram 0 píxeis fora da vinheta onde começaram. Um toque na margem não pintou e o Pingo explicou porquê. Legenda, Mover e Espelho continuaram a atuar na folha inteira — 2026-11-24
+- Dentro da vinheta → desliguei a regra em Organizar, pintei por cima das duas vinhetas e da margem, recarreguei e a escolha manteve-se. Duplicar página conservou-a e Adicionar voltou a ligá-la na página nova. Liguei-a de novo pelo teclado — 2026-11-24
+- Página com modelo → a partir de uma capa lisa, acrescentei páginas com 1 em cima e 2 em baixo em papel Céu, 3 tiras, 2 em cima e 1 em baixo e 1 vinheta. Depois de recarregar, as seis páginas tinham 0, 3, 3, 3, 3 e 1 vinhetas — 2026-11-24
+- Ficheiro e modelo → o `.garatuja` exportado manteve a versão 2 e levou `panels` e `panelClip`. A importação repôs ambos. Usar como modelo manteve as vinhetas e a borracha repôs o desenho de origem — 2026-11-24
+- Carimbos → Pessoas de corpo inteiro tem 20 figuras. O tamanho Gigante pousou um carimbo de 640 px, cortado pela moldura. A 1366 × 768 e 1024 × 768 os seis tamanhos ocupam duas filas e a grelha mantém três e duas filas completas. Em retrato ocupam uma fila com alvos de 48 px ou mais — 2026-11-24
+- `npm run check` → tipos, lint, 301 testes unitários em 18 ficheiros e build passaram — 2026-11-24
+- `E2E_PORT=4319 npx playwright test` → 411 testes passaram e 9 ficaram fora da execução normal, em 4,5 min — 2026-11-24
+
 ## Limitações observadas
 
 - Usei Chromium automatizado com ratos, teclados, toque e caneta simulados. A prova de autonomia de crianças, o toque num dispositivo físico e o tempo num Chromebook real continuam por verificar.
@@ -184,4 +194,6 @@ O codificador GIF fica num worker separado. As licenças carregam ao abrir Créd
 - A impressão foi verificada em PDF A4, incluindo a orientação dos dois formatos. A saída numa impressora física depende do dispositivo.
 - Os títulos longos podem aparecer abreviados no cartão. O diálogo e o nome acessível mostram o título integral. As faixas de retrato deslocam-se na horizontal e os telemóveis mais baixos podem exigir deslocamento vertical.
 - Os modelos antigos guardam o papel e as guias como imagens. As linhas novas dos modelos aplicam-se às páginas criadas com esses modelos.
+- As páginas de banda desenhada guardadas antes da sexta ronda não têm vinhetas registadas. Continuam a abrir e a pintar sem recorte, e não mostram Dentro da vinheta.
+- Não há carimbo de criança de corpo inteiro no Noto Emoji. As figuras de corpo inteiro são pessoas, mulheres e homens.
 - O limite de cada ficheiro `.garatuja` é 160 MiB. A exportação do professor fornece vários ficheiros acima desse valor. A galeria aceita a versão atual e trabalhos individuais v1. O formato JSON antigo da exportação do professor não é importável.

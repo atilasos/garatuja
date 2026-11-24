@@ -43,6 +43,8 @@ Regras de produto — não são negociáveis por conveniência técnica.
 - O bitmap da página é **opaco** (1600×1200, 4:3). O papel fica guardado à parte para a borracha.
 - Acima do bitmap: desenho-guia do modelo (opcional), legendas vetoriais, sobreposição de pré-visualização,
   e papel vegetal (página anterior a ~25 %) quando ligado.
+- Uma página criada com um modelo de banda desenhada guarda as suas **vinhetas** (retângulos arredondados).
+  Cada gesto fica dentro da vinheta onde começa. A escolha de desenhar por cima das vinhetas pertence à página.
 
 ## 3. Ecrã principal (disposição herdada do Tux Paint, por ser previsível)
 
@@ -66,7 +68,8 @@ Pingo · Ouvir · Som · Definições
   740 × 555 px, 780 × 585 px e 800 × 600 px. A 1280 × 800, são 700 × 525 com a faixa
   aberta e 740 × 555 com a faixa recolhida.
 - Em paisagem, a grelha dos carimbos deixa três filas visíveis a 1366 × 768 e duas a 1024 × 768.
-  Os cinco tamanhos ficam numa fila, as transformações noutra e a rotação livre usa um controlo compacto.
+  Os seis tamanhos ficam em duas filas de três, sem o título Tamanho, as transformações noutra fila e a rotação
+  livre usa um controlo compacto. Em retrato e nos ecrãs estreitos, os seis tamanhos cabem numa fila.
 - As opções em retrato têm duas filas de escolhas de pelo menos 56 px quando há escolhas suficientes.
   As faixas de ferramentas e opções podem deslocar-se na horizontal. A página pode deslocar-se
   na vertical, com Desfazer, Refazer, Novo, Abrir e Guardar na faixa de ferramentas fixa ao percorrer.
@@ -93,7 +96,7 @@ Pingo · Ouvir · Som · Definições
 | Ferramenta | id | Conteúdo |
 | --- | --- | --- |
 | Pintar | `paint` | ≥ 20 pincéis (`BrushDef`): redondo, quadrado, caligrafia, giz, lápis de cera, aguarela, spray, marcador, pontilhado, direcionais (seta, pegadas), animados (cintilante), pressão da caneta e 5 tamanhos. Espaçamento em três passos na interface completa |
-| Carimbo | `stamp` | categorias, tamanho, espelhar, virar, rodar; carimbos tingíveis; **«Os meus carimbos»** |
+| Carimbo | `stamp` | categorias, incluindo Pessoas de corpo inteiro; seis tamanhos de 60 a 640 px (Gigante, para os grandes planos); espelhar, virar, rodar; carimbos tingíveis; **«Os meus carimbos»** |
 | Linhas | `lines` | reta com qualquer pincel e o espaçamento escolhido em Pintar; Shift = ângulos de 15° |
 | Formas | `shapes` | quadrado, retângulo, círculo, elipse, triângulo, pentágono, hexágono, octógono, losango, estrelas 5/6 pontas, coração, seta; cheio/contorno; do centro/do canto; rodar |
 | Texto | `text` | escreve no bitmap; fontes: Andika, manuscrita escolar (Playwrite PT), título, máquina de escrever; tamanhos; o bloco sobe e desloca-se para a esquerda para caber na folha. A largura respeita a palavra mais longa até ao limite da folha. O aviso aparece quando o bloco excede a folha; opção Só maiúsculas em toda a interface |
@@ -103,7 +106,7 @@ Pingo · Ouvir · Som · Definições
 | Borracha | `eraser` | redonda/quadrada, 5 tamanhos; repõe o papel |
 | Mover | `move` | recortar um retângulo ou um laço, mover/aumentar/rodar/duplicar; **guardar como carimbo** |
 | Desfazer / Refazer | — | ≥ 30 alterações de bitmap de folha inteira na página ativa. Orçamento global de 168 MiB e prioridade à página ativa. |
-| Novo | — | cor do papel + modelos estruturais (liso, linhas, quadriculado, banda desenhada 2/3/4 vinhetas, esquema com legendas, ciclo, linha do tempo, cartaz) e cenários |
+| Novo | — | cor do papel + modelos estruturais (liso, linhas, quadriculado, banda desenhada com 1, 2, 3, 4 ou 6 vinhetas, 1 em cima e 2 em baixo, 2 em cima e 1 em baixo e 3 tiras, esquema com legendas, ciclo, linha do tempo, cartaz) e cenários |
 | Abrir | — | galeria com miniaturas; apagar (com confirmação e «anular»); diapositivos; importar/exportar |
 | Guardar | — | automático + botão explícito (dá confiança); nunca pede nome de ficheiro |
 | Imprimir | — | página (desenho + texto), livro inteiro; pode ser desligado pelo professor |
@@ -121,6 +124,18 @@ inteira, o interruptor Em toda a folha fica junto dos tamanhos.
 ## 5. Páginas, livro e animação
 
 - Tira de páginas: adicionar, duplicar, apagar (com anular), reordenar por arrastar ou por botões.
+  Adicionar copia o papel, o desenho-guia e as vinhetas da página atual com um só toque.
+  **Organizar → Página com modelo** abre o seletor de cor do papel e de modelo do diálogo Novo, para o mesmo
+  trabalho ter uma capa lisa e páginas com disposições diferentes.
+- **Vinhetas.** Numa página de banda desenhada, Pintar, Linhas, Formas, Carimbo, Encher, Borracha, Texto e os
+  pincéis de Magia ficam dentro da vinheta onde o gesto começa, incluindo os cantos arredondados. A
+  pré-visualização mostra o mesmo corte. O Texto muda de linha na moldura da vinheta. Legenda, Mover e os
+  efeitos de Magia em toda a folha continuam a atuar sobre a folha inteira: um balão pode sair da vinheta e um
+  recorte pode passar de uma vinheta para outra. Um gesto que começa na margem ou entre vinhetas não pinta e o
+  Pingo explica porquê. **Organizar → Dentro da vinheta** desliga e volta a ligar esta regra na página atual. A
+  escolha fica guardada com a página, acompanha Duplicar página e não passa para as páginas novas.
+  Usar como modelo mantém as vinhetas e volta a ligar a regra. As páginas de banda desenhada guardadas por uma
+  versão anterior não têm vinhetas registadas e continuam sem recorte.
 - **Papel vegetal**: mostra a página anterior esbatida (e opcionalmente a seguinte).
   A app compara cada página com o seu papel e guia. Os píxeis que coincidem ficam transparentes e a folha atual mantém as suas cores onde não há marcas.
 - **Animar**: reproduz as páginas em ciclo; velocidade em 3 passos (devagar/normal/depressa) com
@@ -137,6 +152,9 @@ inteira, o interruptor Em toda a folha fica junto dos tamanhos.
   Anterior regressa ao fim do texto da página precedente. O limite de navegação combina a página
   e a posição do texto. O avanço automático tem três velocidades e para depois do último ecrã de texto.
 - O ficheiro `.garatuja` leva um ou mais trabalhos para outro dispositivo, com páginas, texto, legendas e comentários. Abrir importa os ficheiros atuais e os trabalhos individuais do formato v1.
+  Cada página pode levar os campos opcionais `panels` e `panelClip`. O número da versão mantém-se: uma Garatuja
+  anterior abre o ficheiro e ignora esses campos. A importação recusa vinhetas fora da folha, com medidas
+  inválidas ou em número superior a 24.
 
 ## 6. Área do professor
 
@@ -234,3 +252,8 @@ Só maiúsculas aplica-se à interface e ao texto introduzido enquanto a opção
 - `ChoiceItem.hint`, `BrushDef.hint` e `WorkAction.hint` alimentam a linha de ajuda do Pingo.
 
 - `Tool.hasPendingEdit` e `Tool.undoPendingEdit` permitem cancelar escrita aberta sem tocar no último passo confirmado.
+- `PagePanel` descreve uma vinheta: um retângulo da folha com raio de canto `r`.
+- `StarterDef.panels` é opcional. Devolve as vinhetas de um modelo, nas mesmas coordenadas da moldura que `foreground` desenha.
+- `PageRecord.panels` é opcional. Guarda as vinhetas da página para o motor limitar cada gesto à vinheta onde começa.
+- `PageRecord.panelClip` é opcional. O valor `false` regista que a criança desligou Dentro da vinheta nessa página. A ausência do campo significa que a regra está ligada.
+- `Tool.confined` é opcional. Uma ferramenta devolve `false` quando o gesto atua sobre a folha inteira ou só sobre objetos vetoriais (Legenda, Mover, Magia em toda a folha, e Texto, que escolhe a vinheta ao pousar). Por omissão, o gesto fica na vinheta.
