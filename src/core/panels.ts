@@ -41,6 +41,14 @@ export function panelAt(panels: readonly PagePanel[], p: Point): PagePanel | und
   return panels.find(panel => insidePanel(panel, p));
 }
 
+/** The panel under a point, or else the one whose edge is closest to it. */
+export function nearestPanel(panels: readonly PagePanel[], p: Point): PagePanel | undefined {
+  const distance = (panel: PagePanel) => Math.hypot(
+    Math.max(panel.x - p.x, p.x - (panel.x + panel.w), 0), Math.max(panel.y - p.y, p.y - (panel.y + panel.h), 0));
+  return panelAt(panels, p) ?? panels.reduce<PagePanel | undefined>(
+    (best, panel) => !best || distance(panel) < distance(best) ? panel : best, undefined);
+}
+
 export function intersectRect(a: Rect, b: Rect): Rect | undefined {
   const x = Math.max(a.x, b.x);
   const y = Math.max(a.y, b.y);

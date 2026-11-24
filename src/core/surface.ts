@@ -2,7 +2,7 @@ import { copyCanvas, png, viewport } from './canvas';
 import { clampRect, rgbToHex, seededRandom, unionRect } from './draw';
 import { applyDelta, capturePatch, History, HISTORY_BUDGET } from './history';
 import { basicLabels, type LabelRenderer } from './labels';
-import { intersectRect, outsideRects, panelAt, snapPanel } from './panels';
+import { intersectRect, nearestPanel, outsideRects, panelAt, snapPanel } from './panels';
 import { CANVAS_H, CANVAS_W, type LabelObject, type L10n, type PagePanel, type PageRecord, type Rect, type SoundId } from './types';
 import type { Point, ToolContext } from './types';
 
@@ -281,6 +281,12 @@ export class Surface {
 
   /** The panel that confines a gesture starting at `p`, if this page confines gestures. */
   panelAt(p: Point) { return this.confines ? panelAt(this.panels, p) : undefined; }
+
+  /**
+   * The panel for work that was placed before it could be given one (a text draft kept from when
+   * the page did not confine gestures): the panel under `p`, or else the closest one.
+   */
+  panelNear(p: Point) { return this.confines ? nearestPanel(this.panels, p) : undefined; }
 
   /** Show hover previews cut as a gesture starting on `panel` would leave them. */
   previewPanel(panel?: PagePanel) {

@@ -1,6 +1,6 @@
 import { t } from '../../core/i18n';
 import { clamp, fontMetrics, layoutPlain, longestWordWidth, measureContext } from '../../core/labels';
-import { outsidePanels } from '../../core/panels';
+import { insidePanel, outsidePanels } from '../../core/panels';
 import type { State } from '../../core/store';
 import { CANVAS_H, CANVAS_W, type L10n, type PagePanel, type Point, type Rect, type ToolContext, type WritingDraft } from '../../core/types';
 import { ensureGlyphs } from '../../fonts/load';
@@ -13,6 +13,10 @@ import type { LabelLayer } from './layer';
 const words = {
   tooLarge: { pt: 'Não cabe. Escolhe uma letra mais pequena.', en: 'It doesn’t fit. Choose a smaller letter size.' },
   tooLargeForPanel: { pt: 'Não cabe na vinheta. Escolhe uma letra mais pequena.', en: 'It doesn’t fit in the panel. Choose a smaller letter size.' },
+  cornered: {
+    pt: 'O canto da vinheta corta o texto. Escolhe uma letra mais pequena ou começa mais para dentro.',
+    en: 'The corner of the panel cuts the text. Choose a smaller letter size or start further in.',
+  },
   place: { pt: 'Pousar', en: 'Place' },
   cancel: { pt: 'Cancelar', en: 'Cancel' },
   actions: { pt: 'Ações do texto', en: 'Text actions' },
@@ -140,7 +144,28 @@ export class BitmapText {
       : { left: 0, right: CANVAS_W, top: 0, bottom: CANVAS_H };
   }
 
-  private get tooLarge() { return this.panel ? words.tooLargeForPanel : words.tooLarge; }
+  /**
+   * Why the whole block cannot be shown, if it cannot: taller than its panel (or the sheet), a word
+   * wider than it, or a line that reaches into a rounded corner of the panel.
+   */
+  private misfit(plain: ReturnType<typeof layoutPlain>, rect: Rect): L10n | undefined {
+    const { top, bottom } = this.limits();
+    const panel = this.panel;
+    if (plain.lines.length * plain.lineHeight > bottom - top - edge * 2 || plain.width > rect.w) {
+      return panel ? words.tooLargeForPanel : words.tooLarge;
+    }
+    if (!panel) return undefined;
+    const ctx = measureContext();
+    ctx.font = plain.font;
+    // A panel is convex: a line is whole when the four corners of its box are inside.
+    const cut = plain.lines.some((line, i) => {
+      const width = ctx.measureText(line).width;
+      const y = rect.y + i * plain.lineHeight;
+      return width > 0 && [[rect.x, y], [rect.x + width, y], [rect.x, y + plain.lineHeight], [rect.x + width, y + plain.lineHeight]]
+        .some(([cx, cy]) => !insidePanel(panel, { x: Math.min(cx, panel.x + panel.w - .5), y: Math.min(cy, panel.y + panel.h - .5) }));
+    });
+    return cut ? words.cornered : undefined;
+  }
 
   private geometry() {
     const app = this.app;
@@ -171,18 +196,13 @@ export class BitmapText {
     });
     const content = layer.field.value.trimEnd();
     const measured = content === layer.field.value ? plain : layoutPlain(content, g.v.font, g.v.size, g.maxWidth, measureContext());
-    const tooLarge = this.exceedsPage(measured, rect.w);
+    // Judge the block as Pousar will paint it: without the empty lines at its end.
+    const misfit = this.misfit(measured, this.bounds(g.session, g.maxWidth, measured));
     const warning = this.warning ??= h('p', 'label-fit-warning');
-    warning.hidden = !tooLarge;
-    warning.textContent = t(this.tooLarge);
+    warning.hidden = !misfit;
+    warning.textContent = t(misfit ?? words.tooLarge);
     warning.setAttribute('role', 'status');
     this.syncBar({ x: rect.x, y: rect.y, w: Math.min(rect.w, plain.width + g.v.size), h: rect.h });
-  }
-
-  /** True when the whole block cannot be shown: taller than its panel (or the sheet), or a word wider than it. */
-  private exceedsPage(plain: ReturnType<typeof layoutPlain>, width: number) {
-    const { top, bottom } = this.limits();
-    return plain.lines.length * plain.lineHeight > bottom - top - edge * 2 || plain.width > width;
   }
 
   /** The block moves up as it grows, so its last line stays inside the panel (or the sheet). */
@@ -246,9 +266,12 @@ export class BitmapText {
     app.setOption('size', draft.size);
     app.setColor(draft.color);
     // The letter size may have changed since the tap: the tap itself says which panel the text belongs to.
+    // A draft without one, kept from when the page did not confine drawing, goes to the closest panel.
     const { lineHeight } = fontMetrics(draft.font, draft.size, measureContext());
-    this.panel = app.surface.panelAt(draft.anchor ?? { x: draft.x, y: draft.y + lineHeight / 2 });
-    this.session = { x: draft.x, y: draft.y, ...(draft.anchor ? { anchor: { ...draft.anchor } } : {}) };
+    const panel = app.surface.panelNear(draft.anchor ?? { x: draft.x, y: draft.y + lineHeight / 2 });
+    this.panel = panel;
+    const anchor = draft.anchor && panel && insidePanel(panel, draft.anchor) ? { ...draft.anchor } : undefined;
+    this.session = { x: draft.x, y: draft.y, ...(anchor ? { anchor } : {}) };
     this.layer.field.open(draft.text);
     this.restyle();
     app.say(words.typing);
@@ -298,8 +321,9 @@ export class BitmapText {
     const text = layer.field.value.replace(/\s+$/, '');
     const plain = layoutPlain(text, g.v.font, g.v.size, g.maxWidth, measureContext());
     const rect = this.bounds(g.session, g.maxWidth, plain);
-    if (text.trim() && this.exceedsPage(plain, rect.w)) {
-      if (warn) app.say(this.tooLarge);
+    const misfit = text.trim() ? this.misfit(plain, rect) : undefined;
+    if (misfit) {
+      if (warn) app.say(misfit);
       return false;
     }
     this.close();
