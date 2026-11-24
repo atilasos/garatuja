@@ -29,6 +29,39 @@ describe('stamp catalog', () => {
   });
 });
 
+describe('stamp additions', () => {
+  const byName = new Map(stamps.all().map(stamp => [stamp.label.pt, stamp]));
+
+  it('offers whole-body people in a category of their own', () => {
+    const people = stamps.all().filter(stamp => stamp.category.pt === 'Pessoas de corpo inteiro');
+    expect(people.every(stamp => stamp.category.en === 'Whole-body people')).toBe(true);
+    expect(people.map(stamp => stamp.label.pt)).toEqual(expect.arrayContaining([
+      'Pessoa de pé', 'Mulher de pé', 'Homem de pé', 'Pessoa a andar', 'Pessoa a correr', 'Pessoa de cadeira de rodas',
+    ]));
+    expect(people.length).toBeGreaterThanOrEqual(12);
+  });
+
+  it('offers the health and everyday objects a story about a day needs', () => {
+    const expected: [string, string, string][] = [
+      ['Comprimido', 'Pill', 'Corpo e saúde'], ['Estetoscópio', 'Stethoscope', 'Corpo e saúde'],
+      ['Óculos', 'Glasses', 'Corpo e saúde'], ['Escova de dentes', 'Toothbrush', 'Corpo e saúde'],
+      ['Calendário', 'Calendar', 'Casa e objetos'], ['Telemóvel', 'Mobile phone', 'Casa e objetos'],
+      ['Televisão', 'Television', 'Casa e objetos'], ['Comando de jogos', 'Game controller', 'Casa e objetos'],
+      ['Relógio de pulso', 'Wristwatch', 'Casa e objetos'], ['Visto verde', 'Green check mark', 'Escola'],
+    ];
+    for (const [pt, en, category] of expected) {
+      expect(byName.get(pt)).toMatchObject({ label: { pt, en }, category: { pt: category }, credit: 'Noto Emoji' });
+    }
+  });
+
+  it('has one stamp per Portuguese name, so a name always picks the same stamp', () => {
+    const names = stamps.all().map(stamp => stamp.label.pt);
+    expect(names.filter((name, index) => names.indexOf(name) !== index)).toEqual([]);
+    // The check mark that takes the chosen colour was already in the library.
+    expect(byName.get('Visto')).toMatchObject({ category: { pt: 'Setas e símbolos' }, tintable: true });
+  });
+});
+
 describe('cutouts', () => {
   it('keeps the concave lasso outline, closes it, and clips its bounds to the sheet', () => {
     const path = [{ x: -5, y: 6 }, { x: 12, y: 3 }, { x: 4, y: 8 }, { x: 17, y: 20 }];
