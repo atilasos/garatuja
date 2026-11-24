@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  arrowGeometry, defaultTarget, distanceToSegment, ellipseTail, hasWidth, hitLabel, labelExtent, labelFits, labelMargin, labelRenderer, layoutLabel, layoutPlain,
+  arrowGeometry, defaultTarget, distanceToSegment, ellipseTail, hasWidth, hitLabel, keptOnSheet, labelExtent, labelFits, labelMargin, labelRenderer, layoutLabel, layoutPlain,
   legibleInk, contrastWithWhite, movedLabel, nextBadge, onColor, shoutPoints, thoughtTrail, typeOf, typePatch, wrapText,
   type MeasureContext,
 } from '../../src/core/labels';
@@ -166,6 +166,58 @@ describe('balloon width', () => {
         }
       }
     }
+  });
+});
+
+describe('bringing an imported wide balloon onto the sheet', () => {
+  const shout = (patch: Partial<LabelObject> = {}) => label({
+    kind: 'balloon', shape: 'shout', width: 'wide', size: 80, target: undefined,
+    text: 'Socorro, venham\ndepressa que a\nponte vai cair\ne o rio está a\nsubir muito!', ...patch,
+  });
+  /** How far the points of the painted shout reach, tail included. */
+  const reach = (item: LabelObject) => {
+    const points = shoutPoints(layoutLabel(item, ruler()).bounds, item.target);
+    const xs = points.map(point => point.x);
+    const ys = points.map(point => point.y);
+    return { left: Math.min(...xs), right: Math.max(...xs), top: Math.min(...ys), bottom: Math.max(...ys) };
+  };
+
+  it('uses the painted outline, with spikes, stroke and tail, not only the box of the shape', () => {
+    // Where the editor leaves a five-line shout made at the foot of the sheet: its box fits, its spikes do not.
+    const made = shout({ x: 300, y: 0 });
+    const layout = layoutLabel(made, ruler());
+    const placed = { ...made, ...movedLabel({ ...made, y: CANVAS_H }, layout, 0, 0), target: { x: 400, y: 30 } };
+    expect(labelFits(layout)).toBe(true);
+    expect(reach(placed).bottom).toBeGreaterThan(CANVAS_H);
+    const kept = keptOnSheet(placed, ruler());
+    const stroke = layout.lineWidth / 2;
+    expect(reach(kept).bottom).toBeLessThanOrEqual(CANVAS_H - stroke);
+    expect(reach(kept).top).toBeGreaterThanOrEqual(stroke);
+    expect(kept.width).toBe('wide');
+    expect(kept.x).toBe(placed.x);
+    expect(placed.y - kept.y).toBeLessThan(40);
+    // The tail keeps its place relative to the balloon.
+    expect((kept.target?.y ?? 0) - kept.y).toBeCloseTo(30 - placed.y, 6);
+    // A balloon already on the sheet is returned as it is.
+    expect(keptOnSheet(kept, ruler())).toBe(kept);
+  });
+
+  it('takes the width away from a balloon that fits nowhere on the sheet, before moving it', () => {
+    const huge = shout({ size: 108, width: 'wider', x: 900, y: 900, text: Array(30).fill('palavra').join(' ') });
+    expect(labelFits(layoutLabel(huge, ruler()))).toBe(false);
+    const kept = keptOnSheet(huge, ruler());
+    expect('width' in kept).toBe(false);
+    // Still taller than the sheet: it is centred on it, and inside it from left to right.
+    const { left, right, top, bottom } = reach(kept);
+    expect(left).toBeGreaterThanOrEqual(0);
+    expect(right).toBeLessThanOrEqual(CANVAS_W);
+    expect(top).toBeLessThan(0);
+    expect(bottom).toBeGreaterThan(CANVAS_H);
+    // One that fits keeps the width it was given, wherever the file put it.
+    const fine = keptOnSheet(shout({ x: 5000, y: -400, text: 'Socorro!' }), ruler());
+    expect(fine.width).toBe('wide');
+    expect(reach(fine).right).toBeLessThanOrEqual(CANVAS_W);
+    expect(reach(fine).top).toBeGreaterThanOrEqual(0);
   });
 });
 

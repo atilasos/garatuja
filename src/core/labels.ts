@@ -449,9 +449,43 @@ Pick<LabelObject, 'x' | 'y' | 'target'> {
   return target ? { x, y, target } : { x, y };
 }
 
-/** A label as it is, brought back onto the sheet when its shape reaches past an edge. The target travels with it. */
+/**
+ * What a label really paints: its shape with the stroke, the spikes of a shout (which reach 4 %
+ * past the box of the shape) and the tip of the tail. `labelExtent` is roomier, for repainting.
+ */
+function paintedOutline(label: LabelObject, layout: LabelLayout): Rect {
+  const { bounds, lineWidth, variant } = layout;
+  const reach = variant === 'shout' ? .04 : 0;
+  const gx = bounds.w / 2 * reach + lineWidth / 2 + 1;
+  const gy = bounds.h / 2 * reach + lineWidth / 2 + 1;
+  const shape = { x: bounds.x - gx, y: bounds.y - gy, w: bounds.w + 2 * gx, h: bounds.h + 2 * gy };
+  if (!label.target || !hasTarget(variant)) return shape;
+  return unionRects(shape, { x: label.target.x - lineWidth, y: label.target.y - lineWidth, w: 2 * lineWidth, h: 2 * lineWidth });
+}
+
+/**
+ * An imported balloon that carries a width, made safe for the sheet. One the editor would refuse
+ * because it fits nowhere on the sheet goes back to the narrow default. Then it is moved just
+ * enough for its painted outline (shape, spikes, stroke and tail) to lie on the sheet; the tail
+ * travels with it.
+ */
 export function keptOnSheet(label: LabelObject, ctx: MeasureContext): LabelObject {
-  return { ...label, ...movedLabel(label, layoutLabel(label, ctx), 0, 0) };
+  let item = label;
+  let layout = layoutLabel(item, ctx);
+  if (item.width && !labelFits(layout)) {
+    item = { ...item };
+    delete item.width;
+    layout = layoutLabel(item, ctx);
+  }
+  const outline = paintedOutline(item, layout);
+  // Along one axis: back inside when it sticks out; centred when it is longer than the sheet.
+  const shift = (start: number, size: number, sheet: number) =>
+    size > sheet ? (sheet - size) / 2 - start : start < 0 ? -start : Math.min(0, sheet - start - size);
+  const dx = shift(outline.x, outline.w, CANVAS_W);
+  const dy = shift(outline.y, outline.h, CANVAS_H);
+  if (!dx && !dy) return item;
+  return { ...item, x: item.x + dx, y: item.y + dy,
+    ...(item.target ? { target: { x: item.target.x + dx, y: item.target.y + dy } } : {}) };
 }
 
 /* ------------------------------------------------------------------ */
