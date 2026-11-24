@@ -145,26 +145,62 @@ export class BitmapText {
   }
 
   /**
-   * Why the whole block cannot be shown, if it cannot: taller than its panel (or the sheet), a word
-   * wider than it, or a line that reaches into a rounded corner of the panel.
+   * The ink of each line of a block at `rect`, measured as it will be painted. Glyphs may reach
+   * outside their line box: the tail of a handwritten j goes left of it and below it.
    */
-  private misfit(plain: ReturnType<typeof layoutPlain>, rect: Rect): L10n | undefined {
-    const { top, bottom } = this.limits();
-    const panel = this.panel;
-    if (plain.lines.length * plain.lineHeight > bottom - top - edge * 2 || plain.width > rect.w) {
-      return panel ? words.tooLargeForPanel : words.tooLarge;
-    }
-    if (!panel) return undefined;
+  private inkOf(plain: ReturnType<typeof layoutPlain>, rect: Rect): Rect[] {
     const ctx = measureContext();
     ctx.font = plain.font;
-    // A panel is convex: a line is whole when the four corners of its box are inside.
-    const cut = plain.lines.some((line, i) => {
-      const width = ctx.measureText(line).width;
-      const y = rect.y + i * plain.lineHeight;
-      return width > 0 && [[rect.x, y], [rect.x + width, y], [rect.x, y + plain.lineHeight], [rect.x + width, y + plain.lineHeight]]
-        .some(([cx, cy]) => !insidePanel(panel, { x: Math.min(cx, panel.x + panel.w - .5), y: Math.min(cy, panel.y + panel.h - .5) }));
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'alphabetic';
+    return plain.lines.flatMap((line, i) => {
+      if (!line.trim()) return [];
+      const m = ctx.measureText(line);
+      const base = rect.y + i * plain.lineHeight + plain.baseline;
+      const left = rect.x - Math.max(0, m.actualBoundingBoxLeft);
+      const right = rect.x + Math.max(m.width, m.actualBoundingBoxRight);
+      const top = Math.min(rect.y + i * plain.lineHeight, base - m.actualBoundingBoxAscent);
+      const bottom = Math.max(rect.y + (i + 1) * plain.lineHeight, base + m.actualBoundingBoxDescent);
+      // One pixel all round for the soft edge of the glyphs.
+      return [{ x: Math.floor(left) - 1, y: Math.floor(top) - 1, w: Math.ceil(right) - Math.floor(left) + 2, h: Math.ceil(bottom) - Math.floor(top) + 2 }];
     });
-    return cut ? words.cornered : undefined;
+  }
+
+  /**
+   * Where the block is painted, and why it cannot be shown whole if it cannot: taller than its
+   * panel (or the sheet), a word wider than it, or ink that the frame of the panel would cut.
+   * Inside a panel the block moves just enough for all its ink to stay within the frame.
+   */
+  private settle(g: NonNullable<ReturnType<BitmapText['geometry']>>, plain: ReturnType<typeof layoutPlain>):
+  { rect: Rect; ink: Rect[]; misfit?: L10n } {
+    const rect = this.bounds(g.session, g.maxWidth, plain);
+    const { top, bottom } = this.limits();
+    const panel = this.panel;
+    const ink = this.inkOf(plain, rect);
+    if (plain.lines.length * plain.lineHeight > bottom - top - edge * 2 || plain.width > rect.w) {
+      return { rect, ink, misfit: panel ? words.tooLargeForPanel : words.tooLarge };
+    }
+    if (!panel || !ink.length) return { rect, ink };
+    const left = Math.min(...ink.map(box => box.x));
+    const right = Math.max(...ink.map(box => box.x + box.w));
+    const up = Math.min(...ink.map(box => box.y));
+    const down = Math.max(...ink.map(box => box.y + box.h));
+    if (right - left > panel.w || down - up > panel.h) return { rect, ink, misfit: words.tooLargeForPanel };
+    // A panel is convex: a line is whole when the four corners of its ink are inside.
+    const whole = (boxes: Rect[]) => boxes.every(box =>
+      [[box.x, box.y], [box.x + box.w - 1, box.y], [box.x, box.y + box.h - 1], [box.x + box.w - 1, box.y + box.h - 1]]
+        .every(([x, y]) => insidePanel(panel, { x: x + .5, y: y + .5 })));
+    // First the smallest move that brings the ink inside the frame; if a rounded corner still cuts
+    // it, a move into the box that the corners leave free (0,3 of the radius further in).
+    for (const inset of [0, Math.ceil(panel.r * .3)]) {
+      const room = { x: panel.x + inset, y: panel.y + inset, w: panel.w - 2 * inset, h: panel.h - 2 * inset };
+      if (right - left > room.w || down - up > room.h) break;
+      const dx = left < room.x ? room.x - left : Math.min(0, room.x + room.w - right);
+      const dy = up < room.y ? room.y - up : Math.min(0, room.y + room.h - down);
+      const moved = ink.map(box => ({ ...box, x: box.x + dx, y: box.y + dy }));
+      if (whole(moved)) return { rect: { ...rect, x: rect.x + dx, y: rect.y + dy }, ink: moved };
+    }
+    return { rect, ink, misfit: words.cornered };
   }
 
   private geometry() {
@@ -189,7 +225,7 @@ export class BitmapText {
     const g = this.geometry();
     if (!layer || !g) return;
     const plain = layoutPlain(layer.field.value, g.v.font, g.v.size, g.maxWidth, measureContext());
-    const rect = this.bounds(g.session, g.maxWidth, plain);
+    const { rect } = this.settle(g, plain);
     layer.field.place({
       rect, font: g.v.font, size: g.v.size, lineHeight: plain.lineHeight, color: g.v.color,
       caret: '#23578d', align: 'left', invisible: false, bottomEdge: this.limits().bottom - edge,
@@ -197,7 +233,7 @@ export class BitmapText {
     const content = layer.field.value.trimEnd();
     const measured = content === layer.field.value ? plain : layoutPlain(content, g.v.font, g.v.size, g.maxWidth, measureContext());
     // Judge the block as Pousar will paint it: without the empty lines at its end.
-    const misfit = this.misfit(measured, this.bounds(g.session, g.maxWidth, measured));
+    const { misfit } = this.settle(g, measured);
     const warning = this.warning ??= h('p', 'label-fit-warning');
     warning.hidden = !misfit;
     warning.textContent = t(misfit ?? words.tooLarge);
@@ -320,9 +356,8 @@ export class BitmapText {
     if (!layer || !app || !g || !ctx) return false;
     const text = layer.field.value.replace(/\s+$/, '');
     const plain = layoutPlain(text, g.v.font, g.v.size, g.maxWidth, measureContext());
-    const rect = this.bounds(g.session, g.maxWidth, plain);
-    const misfit = text.trim() ? this.misfit(plain, rect) : undefined;
-    if (misfit) {
+    const { rect, ink, misfit } = this.settle(g, plain);
+    if (text.trim() && misfit) {
       if (warn) app.say(misfit);
       return false;
     }
@@ -340,6 +375,8 @@ export class BitmapText {
     plain.lines.forEach((line, i) => paint.fillText(line, rect.x, rect.y + i * plain.lineHeight + plain.baseline));
     paint.restore();
     ctx.markDirty({ x: rect.x - 12, y: rect.y - 12, w: rect.w + 24, h: rect.h + 24 });
+    // Ink outside the line boxes belongs to the step too: it has to be undone and kept in its panel.
+    for (const box of ink) ctx.markDirty(box);
     ctx.sound('stamp');
     ctx.commit();
     return true;

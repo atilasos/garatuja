@@ -247,49 +247,52 @@ async function importWithPanel(page: Page, testInfo: TestInfo, name: string, pan
   await choose(page, 'Importar .garatuja');
   await (await chooser).setFiles(path);
   await expect(page.getByRole('dialog')).toHaveCount(0);
-  expect(await page.evaluate(() => window.__garatuja!.app.documents.page.panels)).toEqual([panel]);
+  return page.evaluate(() => window.__garatuja!.app.documents.page.panels);
 }
 
-test('Texto never loses letters to a round corner: a line the corner would cut keeps the field open', async ({ page }, testInfo) => {
+test('Texto never loses ink to the frame: round corners are tamed and a glyph that reaches out of its line moves in', async ({ page }, testInfo) => {
   await ready(page);
   const field = page.getByRole('textbox', { name: 'Escreve aqui' });
-  const write = async (x: number, y: number) => {
+  const write = async (x: number, y: number, text: string) => {
     await tap(page, x, y);
     await expect(field).toBeFocused();
-    await page.keyboard.type('MMMMMMMM');
+    await page.keyboard.type(text);
     await choose(page, 'Pousar');
+    await expect(field).toBeHidden();
+    return (await ink(page, sheet)).count;
   };
 
   // In a square panel the word fits near the top and in the middle.
-  await importWithPanel(page, testInfo, 'quadrada', { x: 100, y: 100, w: 600, h: 600, r: 0 });
+  expect(await importWithPanel(page, testInfo, 'quadrada', { x: 100, y: 100, w: 600, h: 600, r: 0 }))
+    .toEqual([{ x: 100, y: 100, w: 600, h: 600, r: 0 }]);
   await choose(page, 'Texto');
   await choose(page, 'Mínimo');
-  await write(370, 190);
-  await expect(field).toBeHidden();
-  const top = (await ink(page, sheet)).count;
+  const top = await write(370, 190, 'MMMMMMMM');
   expect(top).toBeGreaterThan(1000);
   await choose(page, 'Desfazer');
-  await write(300, 400);
-  await expect(field).toBeHidden();
-  const middle = (await ink(page, sheet)).count;
-  expect(middle).toBe(top);
+  expect(await write(300, 400, 'MMMMMMMM')).toBe(top);
 
-  // The same panel as a circle: near the top the corner would cut the last letters.
-  await importWithPanel(page, testInfo, 'redonda', { x: 100, y: 100, w: 600, h: 600, r: 300 });
+  // A file may ask for a circle: the corners are reduced to 48 px, and the same word is painted whole.
+  expect(await importWithPanel(page, testInfo, 'redonda', { x: 100, y: 100, w: 600, h: 600, r: 300 }))
+    .toEqual([{ x: 100, y: 100, w: 600, h: 600, r: 48 }]);
   await choose(page, 'Texto');
-  await write(370, 190);
-  await expect(field).toBeVisible();
-  await expect(field).toHaveValue('MMMMMMMM');
-  const cornered = 'O canto da vinheta corta o texto. Escolhe uma letra mais pequena ou começa mais para dentro.';
-  await expect(page.locator('.label-fit-warning')).toHaveText(cornered);
-  await expect(page.locator('.hint')).toHaveText(cornered);
-  expect((await ink(page, sheet)).count).toBe(0);
-  await choose(page, 'Cancelar');
-  await expect(field).toBeHidden();
-  // In the middle of the circle the whole word is painted: as much ink as in the square panel.
-  await write(300, 400);
-  await expect(field).toBeHidden();
-  expect((await ink(page, sheet)).count).toBe(middle);
+  expect(await write(370, 190, 'MMMMMMMM')).toBe(top);
+  await choose(page, 'Desfazer');
+
+  // The tail of a handwritten j reaches left of its line box. Started next to the frame, it is
+  // painted with as much ink as in the middle of the panel.
+  await choose(page, 'Letra manuscrita');
+  await choose(page, 'Grande');
+  await page.waitForFunction(() => document.fonts.check('116px "Playwrite PT"'));
+  const middle = await write(400, 391, 'j');
+  expect(middle).toBeGreaterThan(500);
+  await choose(page, 'Desfazer');
+  expect(await write(130, 391, 'j')).toBe(middle);
+  await choose(page, 'Desfazer');
+  // The same at the bottom and at the right of the panel.
+  expect(await write(400, 690, 'j')).toBe(middle);
+  await choose(page, 'Desfazer');
+  expect(await write(690, 391, 'j')).toBe(middle);
 });
 
 test('a text draft that belongs to no panel lands inside the nearest one, never on the margin', async ({ page }) => {
