@@ -84,6 +84,7 @@ export class LabelEditor {
       this.known = labels;
       drawLabels(ctx, this.effective(labels));
       this.syncChrome();
+      this.followSelected();
     },
     at: labelRenderer.at,
   };
@@ -181,6 +182,22 @@ export class LabelEditor {
       this.app?.say(words.selected);
       queueMicrotask(() => this.syncPanelFrom(id));
     }
+  }
+
+  /**
+   * The selected label changed under the panel (Desfazer, Refazer): show its choices again, so
+   * the pressed buttons tell the truth and each choice can be made again.
+   */
+  private followSelected() {
+    const app = this.app;
+    const label = this.selected();
+    if (!app || !label || this.mode !== 'label' || this.session || this.suppress) return;
+    const state = app.store.get();
+    const shown = readLabelOptions(state);
+    const nearest = labelSizes.reduce((best, step) => Math.abs(step - label.size) < Math.abs(best - label.size) ? step : best);
+    const same = shown.font === label.font && shown.size === nearest && shown.type === typeOf(label) && state.color === label.color &&
+      (!hasWidth(variantOf(label)) || shown.width === widthOf(label.width));
+    if (!same) queueMicrotask(() => this.syncPanelFrom(label.id));
   }
 
   /** Show the selected label's own font, size, kind and colour in the options panel. */
