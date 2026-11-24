@@ -217,6 +217,13 @@ O codificador GIF fica num worker separado. As licenças carregam ao abrir Créd
 - `npm run check` → tipos, lint, 313 testes unitários em 18 ficheiros e build passaram — 2026-11-24
 - `E2E_PORT=4323 npx playwright test` → 420 testes passaram e 9 ficaram fora da execução normal, em 4,8 min — 2026-11-24
 
+### Quarta revisão independente
+
+- Escolhas da Legenda → com Narrador, Muito largo, Grande, Letra manuscrita e Azul escolhidos, abri um balão de fala antigo com Escrever e toquei numa zona livre. A legenda seguinte abriu como Narrador com as cinco escolhas. Antes abria como balão de fala. Repeti depois de Pronto, de um toque fora, de mudar de ferramenta e de apagar uma legenda — 2026-11-24
+- Cauda comprida → um balão de fala Largo criado ao arrastar de (20, 20) para (1450, 80) tem a curva da cauda acima da folha no editor. Depois de guardar e importar o `.garatuja`, o balão e a cauda desceram juntos e as duas primeiras linhas da folha ficaram sem tinta. Antes da correção ficavam 734 píxeis de cauda cortada — 2026-11-24
+- `npm run check` → tipos, lint, 315 testes unitários em 18 ficheiros e build passaram — 2026-11-24
+- `E2E_PORT=4324 npx playwright test` → 422 testes passaram e 9 ficaram fora da execução normal, em 4,9 min — 2026-11-24
+
 ## Limitações observadas
 
 - Usei Chromium automatizado com ratos, teclados, toque e caneta simulados. A prova de autonomia de crianças, o toque num dispositivo físico e o tempo num Chromebook real continuam por verificar.
