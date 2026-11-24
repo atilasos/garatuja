@@ -46,6 +46,26 @@ const typeNames = {
 export type TypeName = keyof typeof typeNames;
 export const typeLabel = (type: TypeName) => typeNames[type];
 
+/** Kinds drawn as a shape around the text: balloons and the narrator box. */
+const shaped = new Set<string>(['speech', 'thought', 'shout', 'box']);
+
+/**
+ * How far the text of a balloon runs before it wraps. Narrow is how every balloon was drawn
+ * before this choice existed, so it stays the default.
+ */
+export const widthOption: OptionSpec = {
+  kind: 'choice', id: 'width', label: { pt: 'Largura do balão', en: 'Balloon width' }, default: 'normal',
+  visible: option => shaped.has(String(option('type'))),
+  items: [
+    { value: 'normal', label: { pt: 'Estreito', en: 'Narrow' }, icon: labelIcons.narrow,
+      hint: { pt: 'Balão estreito: poucas palavras em cada linha.', en: 'Narrow balloon: a few words on each line.' } },
+    { value: 'wide', label: { pt: 'Largo', en: 'Wide' }, icon: labelIcons.wide,
+      hint: { pt: 'Balão largo: cabem mais palavras em cada linha.', en: 'Wide balloon: more words fit on each line.' } },
+    { value: 'wider', label: { pt: 'Muito largo', en: 'Very wide' }, icon: labelIcons.wider,
+      hint: { pt: 'Balão muito largo: uma frase inteira numa linha ou duas.', en: 'Very wide balloon: a whole sentence on one or two lines.' } },
+  ],
+};
+
 export const typeOption: OptionSpec = {
   kind: 'choice', id: 'type', label: { pt: 'Tipo', en: 'Kind' }, default: 'callout',
   items: [

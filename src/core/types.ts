@@ -111,6 +111,8 @@ export interface LabelObject {
   shape?: 'speech' | 'thought' | 'shout' | 'box';
   /** callout number badge for numbered diagrams ("1", "2"…). */
   badge?: string;
+  /** balloons and the narrator box: let the text run further before it wraps. Absent means the narrow default. */
+  width?: 'wide' | 'wider';
 }
 
 export interface LabelStore {

@@ -1,6 +1,6 @@
 import { t } from '../../core/i18n';
 import {
-  centerOf, clampToPage, defaultTarget, drawLabel, drawLabels, hasTarget, labelExtent, labelFits, labelMargin, labelRenderer,
+  centerOf, clampToPage, defaultTarget, drawLabel, drawLabels, hasTarget, hasWidth, labelExtent, labelFits, labelMargin, labelRenderer,
   layoutOf, movedLabel, nextBadge,
   targetIsInside, typeHasTarget, typeOf, typePatch, variantOf, type LabelRenderer, type LabelType,
 } from '../../core/labels';
@@ -48,7 +48,13 @@ export function readLabelOptions(state: Pick<State, 'options'>) {
     font: String(o['@font']?.font ?? defaults.font),
     size: Number(o.label?.size ?? defaults.size),
     type: String(o.label?.type ?? defaults.type) as LabelType,
+    width: widthOf(o.label?.width),
   };
+}
+
+/** The saved choice of balloon width as a label field: the narrow default is the absence of the field. */
+function widthOf(value: unknown): LabelObject['width'] {
+  return value === 'wide' || value === 'wider' ? value : undefined;
 }
 
 function defined<T extends object>(value: T): T {
@@ -191,7 +197,9 @@ export class LabelEditor {
         options: {
           ...options,
           '@font': { ...options['@font'], font: label.font },
-          label: { ...options.label, size: nearest, type: typeOf(label) },
+          label: { ...options.label, size: nearest, type: typeOf(label),
+            // A label without a shape has no width of its own: leave the child's choice for the next balloon.
+            ...(hasWidth(variantOf(label)) ? { width: label.width ?? 'normal' } : {}) },
         },
       });
     } finally {
@@ -210,13 +218,16 @@ export class LabelEditor {
     if (now.size !== was.size) patch.size = now.size;
     if (state.color !== previous.color) patch.color = state.color;
     if (now.type !== was.type) Object.assign(patch, this.convert(target, now.type));
+    const shaped = hasWidth(variantOf({ ...target, ...patch }));
+    // A label that becomes a balloon takes the width chosen in the panel, like a new balloon would.
+    if (shaped && (now.width !== was.width || !hasWidth(variantOf(target))) && now.width !== target.width) patch.width = now.width;
     if (!Object.keys(patch).length) return;
     if (this.session) {
       Object.assign(this.session.label, patch);
       this.refit(this.session);
       this.repaint();
     } else {
-      if (patch.size !== undefined || patch.font !== undefined || patch.kind !== undefined) {
+      if (patch.size !== undefined || patch.font !== undefined || patch.kind !== undefined || 'width' in patch) {
         const next = layoutOf({ ...target, ...patch });
         if (!labelFits(next)) {
           this.app?.notify(words.tooLarge);
@@ -256,6 +267,8 @@ export class LabelEditor {
     patch.target = typeHasTarget(type)
       ? label.target ?? defaultTarget(layoutOf(next).bounds, next.size)
       : undefined;
+    // Only balloons and the narrator box have a width to choose.
+    if (label.width && !hasWidth(variantOf(next))) patch.width = undefined;
     return patch;
   }
 
@@ -271,11 +284,12 @@ export class LabelEditor {
     this.finish(true);
     if (this.session) return;
     const state = app.store.get();
-    const { font, size } = readLabelOptions(state);
+    const { font, size, width } = readLabelOptions(state);
     const label: LabelObject = {
       id: crypto.randomUUID(), x: 0, y: 0, text: '', font, size, color: state.color,
       ...defined(typePatch(type, this.known)),
     };
+    if (width && hasWidth(variantOf(label))) label.width = width;
     const { bounds, lineHeight } = layoutOf(label);
     label.x = type === 'text' ? point.x : point.x - bounds.w / 2;
     label.y = point.y - (type === 'text' ? lineHeight / 2 : bounds.h / 2);

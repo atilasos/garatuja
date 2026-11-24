@@ -2,7 +2,7 @@ import { clampToPage, hasTarget, labelMargin, layoutOf, movedLabel, typeHasTarge
 import type { LabelObject, PaintPointer, Point, Tool, ToolContext } from '../core/types';
 import { labelEditor } from '../features/labels/editor';
 import { labelIcons } from '../features/labels/icons';
-import { fontOption, labelSizes, sizeOption, typeOption } from '../features/labels/options';
+import { fontOption, labelSizes, sizeOption, typeOption, widthOption } from '../features/labels/options';
 
 type Drag =
   | { mode: 'move'; id: string; origin: LabelObject; start: Point; moved: boolean }
@@ -50,7 +50,7 @@ export default {
     pt: 'Escolhe o tipo e toca na folha para escrever. Arrasta do alvo até ao texto para fazer uma seta.',
     en: 'Pick a kind and tap the paper to write. Drag from the target to the text to make an arrow.',
   },
-  options: [typeOption, fontOption, sizeOption(labelSizes, 60)],
+  options: [typeOption, widthOption, fontOption, sizeOption(labelSizes, 60)],
   onSelect(c) { labelEditor.activate(c); },
   onDeselect() { drag = undefined; labelEditor.deactivate(); },
   tapOnly(c, p) {

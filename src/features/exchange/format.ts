@@ -157,8 +157,9 @@ function parsePanels(value: unknown): PagePanel[] {
 
 function label(value: unknown): LabelObject {
   const data = record(value);
-  const { kind, shape } = data;
+  const { kind, shape, width } = data;
   requireValue(kind === 'text' || kind === 'balloon' || kind === 'callout');
+  requireValue(width === undefined || width === 'wide' || width === 'wider');
   requireValue(shape === undefined || shape === 'speech' || shape === 'thought' || shape === 'shout' || shape === 'box');
   const location = (point: Record<string, unknown>) => ({ x: finite(point.x), y: finite(point.y) });
   const size = finite(data.size);
@@ -166,7 +167,7 @@ function label(value: unknown): LabelObject {
   return { id: crypto.randomUUID(), kind, ...location(data), size, text: str(data.text),
     font: str(data.font), color: str(data.color), shape,
     target: data.target === undefined ? undefined : location(record(data.target)),
-    badge: data.badge === undefined ? undefined : str(data.badge) };
+    badge: data.badge === undefined ? undefined : str(data.badge), ...(width ? { width } : {}) };
 }
 
 function comment(value: unknown): ProjectRecord['comments'][number] {

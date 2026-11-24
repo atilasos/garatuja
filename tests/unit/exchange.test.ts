@@ -138,3 +138,18 @@ test('keeps the tap that opened a text on a comic page, and rejects one off the 
     await expect(deserializeWorks(new Blob([json.replace('"anchor":{"x":400,"y":375}', '"anchor":' + anchor)]))).rejects.toThrow();
   }
 });
+
+test('round-trips the width of a balloon, leaves it out when unset and rejects unknown widths', async () => {
+  const original = work();
+  const narrow = original.pages[0].labels[0];
+  original.pages = [{ ...original.pages[0], labels: [narrow, { ...narrow, id: 'wide', width: 'wide' }, { ...narrow, id: 'wider', width: 'wider' }] }];
+  const file = await serializeWorks([original]);
+  const json = await file.text();
+  expect(JSON.parse(json).version).toBe(2);
+  const [imported] = await deserializeWorks(file);
+  expect(imported.pages[0].labels.map(label => label.width)).toEqual([undefined, 'wide', 'wider']);
+  expect('width' in imported.pages[0].labels[0]).toBe(false);
+  for (const width of ['"huge"', '"normal"', '2', 'true', 'null']) {
+    await expect(deserializeWorks(new Blob([json.replace('"width":"wide"', '"width":' + width)]))).rejects.toThrow();
+  }
+});

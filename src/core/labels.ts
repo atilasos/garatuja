@@ -64,6 +64,14 @@ export function typeOf(label: Pick<LabelObject, 'kind' | 'shape' | 'badge'>): La
   return variantOf(label);
 }
 
+/** Variants drawn as a shape around the text, whose width the child may choose. */
+export function hasWidth(variant: LabelVariant): boolean {
+  return variant === 'speech' || variant === 'thought' || variant === 'shout' || variant === 'box';
+}
+
+/** How much further than the default the text of a wide balloon runs before it wraps. */
+export const labelWidening = { wide: 1.7, wider: 2.6 } as const;
+
 /** Variants whose tail/arrow can be aimed at something. */
 export function hasTarget(variant: LabelVariant): boolean {
   return variant !== 'text' && variant !== 'box';
@@ -305,9 +313,20 @@ export interface LabelLayout {
 }
 
 
-function wrapLimit(variant: LabelVariant, size: number) {
+/** Shape around the text of a balloon: how many times larger than the text block, and the scallops of a thought. */
+function balloonShape(variant: LabelVariant, size: number) {
+  return { k: variant === 'shout' ? 1.85 : 1.4, bump: variant === 'thought' ? size * .3 : 0 };
+}
+
+function wrapLimit(variant: LabelVariant, size: number, lineHeight: number, width?: LabelObject['width']) {
   const factor = { text: 20, callout: 10, box: 13, speech: 6.5, thought: 6.5, shout: 6 }[variant];
-  return Math.min(size * factor, CANVAS_W * .8);
+  const limit = Math.min(size * factor, CANVAS_W * .8);
+  if (!width || !hasWidth(variant)) return limit;
+  // A wider balloon still has to fit on the sheet with its outline: leave room for the shape around the text.
+  const sheet = CANVAS_W - 2 * Math.ceil(Math.max(lineWidthFor(size) * 1.5, lineHeight * .12));
+  const { k, bump } = balloonShape(variant, size);
+  const room = variant === 'box' ? sheet - size * 1.2 : (sheet - 2 * bump) / k - size * .9;
+  return Math.max(limit, Math.min(Math.round(size * factor * labelWidening[width]), CANVAS_W * .8, Math.floor(room)));
 }
 
 export function lineWidthFor(size: number) {
@@ -342,7 +361,7 @@ export function layoutLabel(label: LabelObject, ctx: MeasureContext): LabelLayou
   const measure: Measure = text => ctx.measureText(text).width;
   const badgeRadius = label.badge ? s * .72 : 0;
   const badgeSpace = badgeRadius ? badgeRadius * 2 + s * .35 : 0;
-  const wrapWidth = Math.min(CANVAS_W, Math.max(s * 2, wrapLimit(variant, s) - badgeSpace,
+  const wrapWidth = Math.min(CANVAS_W, Math.max(s * 2, wrapLimit(variant, s, lineHeight, label.width) - badgeSpace,
     Math.ceil(longestWordWidth(label.text, measure))));
   const lines = wrapText(label.text, wrapWidth, measure);
   const widest = Math.max(0, ...lines.map(measure));
@@ -369,8 +388,7 @@ export function layoutLabel(label: LabelObject, ctx: MeasureContext): LabelLayou
       radius: variant === 'box' ? s * .12 : Math.min(h / 2, s * .5),
     };
   }
-  const k = variant === 'shout' ? 1.85 : 1.4;
-  const bump = variant === 'thought' ? s * .3 : 0;
+  const { k, bump } = balloonShape(variant, s);
   const w = (textW + s * .9) * k + 2 * bump;
   const h = (textH + s * .6) * k + 2 * bump;
   return {
