@@ -315,6 +315,8 @@ export interface WritingDraft extends Point {
   font: string;
   size: number;
   color: string;
+  /** On a page with comic panels: the tap that opened the text, which says which panel it belongs to. */
+  anchor?: Point;
 }
 
 /** One page = one picture. A story is several pages; an animation is several pages played fast. */

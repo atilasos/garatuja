@@ -12,6 +12,7 @@ import type { LabelLayer } from './layer';
 
 const words = {
   tooLarge: { pt: 'Não cabe. Escolhe uma letra mais pequena.', en: 'It doesn’t fit. Choose a smaller letter size.' },
+  tooLargeForPanel: { pt: 'Não cabe na vinheta. Escolhe uma letra mais pequena.', en: 'It doesn’t fit in the panel. Choose a smaller letter size.' },
   place: { pt: 'Pousar', en: 'Place' },
   cancel: { pt: 'Cancelar', en: 'Cancel' },
   actions: { pt: 'Ações do texto', en: 'Text actions' },
@@ -38,8 +39,9 @@ export class BitmapText {
   private app?: App;
   private layer?: LabelLayer;
   private ctx?: ToolContext;
-  private session?: Point;
-  /** The comic panel the text was started in: it wraps and is cut at that panel. */
+  /** Where the text block starts. `anchor` is the tap that opened it on a page with comic panels. */
+  private session?: Point & { anchor?: Point };
+  /** The comic panel the text was started in: the whole block has to fit inside it. */
   private panel?: PagePanel;
   private active = false;
   private barKey = '';
@@ -108,10 +110,11 @@ export class BitmapText {
     const { font, size } = values(app.store.get());
     const { lineHeight } = fontMetrics(font, size, measureContext());
     this.panel = panel;
-    const { left, right } = this.limits();
+    const { left, right, top, bottom } = this.limits();
     this.session = {
       x: clamp(p.x, left + edge, Math.max(left + edge, right - edge - Math.max(size * 6, 360))),
-      y: clamp(p.y - lineHeight / 2, 8, CANVAS_H - lineHeight - 8),
+      y: clamp(p.y - lineHeight / 2, top + 8, Math.max(top + 8, bottom - lineHeight - 8)),
+      ...(panel ? { anchor: { x: p.x, y: p.y } } : {}),
     };
     layer.field.open('');
     this.restyle();
@@ -130,10 +133,14 @@ export class BitmapText {
 
   get typing() { return this.session !== undefined; }
 
-  /** The horizontal room for the text: its comic panel, or the whole sheet. */
+  /** The room for the text: its comic panel, or the whole sheet. */
   private limits() {
-    return this.panel ? { left: this.panel.x, right: this.panel.x + this.panel.w } : { left: 0, right: CANVAS_W };
+    const panel = this.panel;
+    return panel ? { left: panel.x, right: panel.x + panel.w, top: panel.y, bottom: panel.y + panel.h }
+      : { left: 0, right: CANVAS_W, top: 0, bottom: CANVAS_H };
   }
+
+  private get tooLarge() { return this.panel ? words.tooLargeForPanel : words.tooLarge; }
 
   private geometry() {
     const app = this.app;
@@ -160,25 +167,29 @@ export class BitmapText {
     const rect = this.bounds(g.session, g.maxWidth, plain);
     layer.field.place({
       rect, font: g.v.font, size: g.v.size, lineHeight: plain.lineHeight, color: g.v.color,
-      caret: '#23578d', align: 'left', invisible: false, bottomEdge: CANVAS_H - edge,
+      caret: '#23578d', align: 'left', invisible: false, bottomEdge: this.limits().bottom - edge,
     });
     const content = layer.field.value.trimEnd();
     const measured = content === layer.field.value ? plain : layoutPlain(content, g.v.font, g.v.size, g.maxWidth, measureContext());
     const tooLarge = this.exceedsPage(measured, rect.w);
     const warning = this.warning ??= h('p', 'label-fit-warning');
     warning.hidden = !tooLarge;
-    warning.textContent = t(words.tooLarge);
+    warning.textContent = t(this.tooLarge);
     warning.setAttribute('role', 'status');
     this.syncBar({ x: rect.x, y: rect.y, w: Math.min(rect.w, plain.width + g.v.size), h: rect.h });
   }
 
+  /** True when the whole block cannot be shown: taller than its panel (or the sheet), or a word wider than it. */
   private exceedsPage(plain: ReturnType<typeof layoutPlain>, width: number) {
-    return plain.lines.length * plain.lineHeight > CANVAS_H - edge * 2 || plain.width > width;
+    const { top, bottom } = this.limits();
+    return plain.lines.length * plain.lineHeight > bottom - top - edge * 2 || plain.width > width;
   }
 
+  /** The block moves up as it grows, so its last line stays inside the panel (or the sheet). */
   private bounds(point: Point, width: number, plain: ReturnType<typeof layoutPlain>): Rect {
     const height = plain.lines.length * plain.lineHeight;
-    return { x: point.x, y: Math.max(edge, Math.min(point.y, CANVAS_H - edge - height)),
+    const { top, bottom } = this.limits();
+    return { x: point.x, y: Math.max(top + edge, Math.min(point.y, bottom - edge - height)),
       w: width, h: height };
   }
 
@@ -234,9 +245,10 @@ export class BitmapText {
     app.setOption('font', draft.font);
     app.setOption('size', draft.size);
     app.setColor(draft.color);
+    // The letter size may have changed since the tap: the tap itself says which panel the text belongs to.
     const { lineHeight } = fontMetrics(draft.font, draft.size, measureContext());
-    this.panel = app.surface.panelAt({ x: draft.x, y: draft.y + lineHeight / 2 });
-    this.session = { x: draft.x, y: draft.y };
+    this.panel = app.surface.panelAt(draft.anchor ?? { x: draft.x, y: draft.y + lineHeight / 2 });
+    this.session = { x: draft.x, y: draft.y, ...(draft.anchor ? { anchor: { ...draft.anchor } } : {}) };
     this.layer.field.open(draft.text);
     this.restyle();
     app.say(words.typing);
@@ -287,7 +299,7 @@ export class BitmapText {
     const plain = layoutPlain(text, g.v.font, g.v.size, g.maxWidth, measureContext());
     const rect = this.bounds(g.session, g.maxWidth, plain);
     if (text.trim() && this.exceedsPage(plain, rect.w)) {
-      if (warn) app.say(words.tooLarge);
+      if (warn) app.say(this.tooLarge);
       return false;
     }
     this.close();

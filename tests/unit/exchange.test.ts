@@ -126,3 +126,15 @@ test('rejects comic panels that are malformed, off the sheet or too many', async
   await expect(withPanels([good], 'no')).rejects.toThrow();
   await expect(withPanels([good], 0)).rejects.toThrow();
 });
+
+test('keeps the tap that opened a text on a comic page, and rejects one off the sheet', async () => {
+  const original = work();
+  const writingDraft = { x: 64, y: 329, anchor: { x: 400, y: 375 }, size: 160, font: 'andika', color: '#112233', text: 'ab' };
+  original.pages[0].writingDraft = writingDraft;
+  const json = await (await serializeWorks([original])).text();
+  const [imported] = await deserializeWorks(new Blob([json]));
+  expect(imported.pages[0].writingDraft).toEqual(writingDraft);
+  for (const anchor of ['{"x":400}', '{"x":400,"y":-1}', '{"x":1601,"y":10}', '[400,375]', '"here"']) {
+    await expect(deserializeWorks(new Blob([json.replace('"anchor":{"x":400,"y":375}', '"anchor":' + anchor)]))).rejects.toThrow();
+  }
+});

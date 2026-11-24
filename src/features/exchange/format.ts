@@ -131,7 +131,13 @@ function parseWritingDraft(value: unknown) {
   const draft = record(value);
   const size = finite(draft.size);
   requireValue(size > 0 && size <= 300);
-  return { x: finite(draft.x), y: finite(draft.y), size, text: str(draft.text), font: str(draft.font), color: str(draft.color) };
+  const point = (value: unknown) => {
+    const { x, y } = record(value);
+    return { x: finite(x), y: finite(y) };
+  };
+  const anchor = draft.anchor === undefined ? undefined : point(draft.anchor);
+  requireValue(!anchor || anchor.x >= 0 && anchor.y >= 0 && anchor.x <= CANVAS_W && anchor.y <= CANVAS_H);
+  return { ...point(draft), size, text: str(draft.text), font: str(draft.font), color: str(draft.color), ...(anchor ? { anchor } : {}) };
 }
 
 function parsePanels(value: unknown): PagePanel[] {
