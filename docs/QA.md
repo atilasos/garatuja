@@ -230,6 +230,13 @@ O codificador GIF fica num worker separado. As licenças carregam ao abrir Créd
 - `npm run check` → tipos, lint, 315 testes unitários em 18 ficheiros e build passaram — 2026-11-24
 - `E2E_PORT=4325 npx playwright test` → 423 testes passaram e 9 ficaram fora da execução normal, em 4,9 min — 2026-11-24
 
+### Sexta revisão independente
+
+- Painel da Legenda → com Narrador e Muito largo escolhidos, selecionei um balão estreito e logo a seguir uma legenda Só texto, e converti-a em Pensamento: recebeu Muito largo. Antes recebia Estreito, a largura do balão que estivera selecionado. Selecionar a legenda diretamente deu o mesmo resultado — 2026-11-24
+- Tabela de transições → um teste percorre 29 verificações do painel e 14 das legendas: selecionar A depois B e B depois A, converter sem caixa para com caixa, entre caixas e para sem caixa, desfazer e refazer uma conversão, escrever, desfazer e refazer a escrita, e largar por toque fora, Pronto, toque que abre a legenda seguinte, outra ferramenta, outra página e Apagar — 2026-11-24
+- `npm run check` → tipos, lint, 315 testes unitários em 18 ficheiros e build passaram — 2026-11-24
+- `E2E_PORT=4326 npx playwright test` → 424 testes passaram e 9 ficaram fora da execução normal, em 5,0 min — 2026-11-24
+
 ## Limitações observadas
 
 - Usei Chromium automatizado com ratos, teclados, toque e caneta simulados. A prova de autonomia de crianças, o toque num dispositivo físico e o tempo num Chromebook real continuam por verificar.

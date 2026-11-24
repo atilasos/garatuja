@@ -101,7 +101,7 @@ Pingo · Ouvir · Som · Definições
 | Linhas | `lines` | reta com qualquer pincel e o espaçamento escolhido em Pintar; Shift = ângulos de 15° |
 | Formas | `shapes` | quadrado, retângulo, círculo, elipse, triângulo, pentágono, hexágono, octógono, losango, estrelas 5/6 pontas, coração, seta; cheio/contorno; do centro/do canto; rodar |
 | Texto | `text` | escreve no bitmap; fontes: Andika, manuscrita escolar (Playwrite PT), título, máquina de escrever; tamanhos; o bloco sobe e desloca-se para a esquerda para caber na folha. A largura respeita a palavra mais longa até ao limite da folha. O aviso aparece quando o bloco excede a folha; opção Só maiúsculas em toda a interface |
-| Legenda | `label` | texto que continua editável (mover, reescrever, apagar). Em clique fixo, Só texto e Narrador abrem ao primeiro toque numa zona livre. Mover uma legenda ou a sua pega continua a usar dois cliques. Pronto mantém aberto o campo se o texto exceder a folha e liberta a seleção quando a edição é aceite; **seta de legenda** e **número** para esquemas de texto informativo; **balões** de fala/pensamento/grito para narrativa. **Largura do balão** (Estreito, Largo, Muito largo) aparece para os balões e para o Narrador: o texto muda de linha a 1, 1,7 ou 2,6 vezes a largura de sempre, até 80 % da largura da folha e sem o balão sair dela. Aplica-se ao balão novo, ao selecionado e ao que está a ser escrito. Enquanto uma legenda está selecionada ou a ser escrita, o painel mostra a letra, o tamanho, o tipo, a cor e a largura dela, também quando Desfazer ou Refazer a alteram ou reabrem a escrita. Ao largá-la, o painel volta no mesmo instante às últimas escolhas feitas pela criança, e são essas que a legenda seguinte recebe, mesmo quando o toque que larga uma legenda abre a seguinte |
+| Legenda | `label` | texto que continua editável (mover, reescrever, apagar). Em clique fixo, Só texto e Narrador abrem ao primeiro toque numa zona livre. Mover uma legenda ou a sua pega continua a usar dois cliques. Pronto mantém aberto o campo se o texto exceder a folha e liberta a seleção quando a edição é aceite; **seta de legenda** e **número** para esquemas de texto informativo; **balões** de fala/pensamento/grito para narrativa. **Largura do balão** (Estreito, Largo, Muito largo) aparece para os balões e para o Narrador: o texto muda de linha a 1, 1,7 ou 2,6 vezes a largura de sempre, até 80 % da largura da folha e sem o balão sair dela. Aplica-se ao balão novo, ao selecionado e ao que está a ser escrito. O painel segue a regra descrita abaixo da tabela |
 | Encher | `fill` | sólido, gradiente linear, radial, padrões, Pincel com cinco tamanhos, limitado à zona tocada e Apagar zona para repor o papel; tolerância que respeita linhas do modelo |
 | Magia | `magic` | ≥ 60 efeitos (`MagicEffect`) em 5 categorias: pintar, cor, distorcer, padrões, página inteira |
 | Borracha | `eraser` | redonda/quadrada, 5 tamanhos; repõe o papel |
@@ -111,6 +111,16 @@ Pingo · Ouvir · Som · Definições
 | Abrir | — | galeria com miniaturas; apagar (com confirmação e «anular»); diapositivos; importar/exportar |
 | Guardar | — | automático + botão explícito (dá confiança); nunca pede nome de ficheiro |
 | Imprimir | — | página (desenho + texto), livro inteiro; pode ser desligado pelo professor |
+
+**Painel da Legenda.** O painel mostra a letra, o tamanho, o tipo, a cor e a largura, e segue uma regra única:
+
+- Sem legenda selecionada, mostra as escolhas da criança, e uma escolha altera-as. A legenda seguinte nasce com elas.
+- Com um balão ou um Narrador selecionado, mostra as escolhas dessa legenda. Uma escolha altera a legenda e passa a ser a última escolha da criança.
+- Com uma legenda sem caixa selecionada (Só texto, Legenda com seta, Número), acontece o mesmo, mas a largura que o painel guarda é a última escolhida pela criança, porque estas legendas não têm largura.
+- Uma legenda a ser escrita conta como selecionada, seja nova, aberta com Escrever ou reaberta por Desfazer ou Refazer.
+- Ao largar a legenda, o painel volta às escolhas da criança no mesmo instante. Larga-se com um toque numa zona livre, Pronto, Cancelar, Apagar legenda, Colar na folha, outra página ou outra ferramenta.
+- Ao mudar de tipo, uma legenda sem caixa que passa a ter caixa recebe a largura da criança. Entre dois tipos com caixa, mantém a sua. Ao perder a caixa, perde a largura.
+- Se a legenda não puder receber uma escolha por não caber na folha, o painel volta a mostrar a legenda como está e a escolha da criança não muda.
 
 Magia — lista mínima: arco-íris, cintilar, desfocar, esborratar, clarear, escurecer, giz, blocos,
 negativo, tingir, pingar, banda desenhada, espelho, virar, relva, tijolos, flor, espuma,
