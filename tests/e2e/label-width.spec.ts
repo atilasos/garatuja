@@ -258,3 +258,87 @@ test('a new label takes the last choices made in the panel, not those of the las
   labels = await labelsOf(page);
   expect(labels[0]).toMatchObject({ shape: 'speech', width: 'wide', size: 60, color: old.color });
 });
+
+test('however a label is let go, the very next gesture uses the choices made in the panel', async ({ page }) => {
+  await ready(page);
+  const color = () => page.evaluate(() => window.__garatuja!.app.store.get().color);
+  /** Two taps on a label within half a second open it for writing: wait, then select it with one tap. */
+  const selectOld = async () => {
+    await page.waitForTimeout(600);
+    await tap(page, 800, 300);
+    await expect(control(page, 'Balão de fala')).toHaveAttribute('aria-pressed', 'true');
+    await expect(control(page, 'Estreito')).toHaveAttribute('aria-pressed', 'true');
+  };
+  const expectChoices = async () => {
+    for (const name of ['Narrador', 'Muito largo', 'Grande', 'Letra manuscrita']) {
+      await expect(control(page, name)).toHaveAttribute('aria-pressed', 'true');
+    }
+    expect(await color()).toBe(chosen);
+  };
+  /** The label a gesture has just opened, made permanent with a few letters. */
+  const finishNew = async (count: number) => {
+    await page.keyboard.type('fim');
+    await choose(page, 'Pronto');
+    const labels = await labelsOf(page);
+    expect(labels).toHaveLength(count);
+    expect(labels[count - 1]).toMatchObject({ kind: 'balloon', shape: 'box', width: 'wider', size: 80, font: 'Playwrite PT', color: chosen, text: 'fim' });
+    expect(labels[0]).toMatchObject({ kind: 'balloon', shape: 'speech', size: 60, font: 'Andika', color: old.color });
+    expect(labels[0].width).toBeUndefined();
+  };
+
+  await choose(page, 'Legenda');
+  await choose(page, 'Balão de fala');
+  await tap(page, 800, 300);
+  await page.keyboard.type('Olá!');
+  await choose(page, 'Pronto');
+  const old = (await labelsOf(page))[0];
+  await choose(page, 'Narrador');
+  await choose(page, 'Muito largo');
+  await choose(page, 'Grande');
+  await choose(page, 'Letra manuscrita');
+  await choose(page, 'Azul');
+  const chosen = await color();
+
+  // Open the old balloon with «Escrever» and tap a free spot: the tap closes it and opens the next label.
+  await selectOld();
+  await choose(page, 'Escrever');
+  await expect(page.getByRole('textbox', { name: 'Escreve aqui' })).toBeFocused();
+  await tap(page, 300, 900);
+  await expectChoices();
+  await finishNew(2);
+
+  // Close the old balloon with «Pronto», then tap a free spot.
+  await selectOld();
+  await choose(page, 'Escrever');
+  await choose(page, 'Pronto');
+  await expectChoices();
+  await tap(page, 700, 900);
+  await finishNew(3);
+
+  // Let go of a selected balloon with a tap on a free spot, then tap again for the next label.
+  await selectOld();
+  await tap(page, 1500, 600);
+  await expectChoices();
+  await tap(page, 1100, 900);
+  await finishNew(4);
+
+  // Leave the tool with the old balloon selected and come back.
+  await selectOld();
+  await choose(page, 'Pintar');
+  expect(await color()).toBe(chosen);
+  await choose(page, 'Legenda');
+  await expectChoices();
+  await tap(page, 1450, 900);
+  await finishNew(5);
+
+  // Delete a selected label: the panel goes back to the choices at once.
+  await page.waitForTimeout(600);
+  await tap(page, 1450, 900);
+  await expect(control(page, 'Narrador')).toHaveAttribute('aria-pressed', 'true');
+  await choose(page, 'Estreito');
+  await page.keyboard.press('Delete');
+  expect(await labelsOf(page)).toHaveLength(4);
+  await expect(control(page, 'Estreito')).toHaveAttribute('aria-pressed', 'true');
+  await choose(page, 'Muito largo');
+  expect((await labelsOf(page)).map(label => label.width)).toEqual([undefined, 'wider', 'wider', 'wider']);
+});

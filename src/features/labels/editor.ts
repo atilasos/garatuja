@@ -165,6 +165,7 @@ export class LabelEditor {
     if (state.pageId !== previous.pageId) {
       this.selectedId = undefined;
       this.syncChrome();
+      this.showCreation();
     }
     if (this.mode !== 'label') return;
     if (state.settings.locale !== previous.settings.locale) {
@@ -183,6 +184,7 @@ export class LabelEditor {
     if (this.selectedId === id) return;
     this.selectedId = id;
     this.syncChrome();
+    if (!id) this.showCreation();
     if (!id && this.app) this.app.say(this.app.tool.hint);
     if (id) {
       this.app?.say(words.selected);
@@ -234,6 +236,8 @@ export class LabelEditor {
   /**
    * No label is selected any more: the panel goes back to the choices for the next label. A label
    * never leaves its own choices behind, so what the child chose is what the next label gets.
+   * It happens in the same step that lets go of the label, because the gesture that follows
+   * reads the kind of label to make as soon as it starts.
    */
   private showCreation() {
     const app = this.app;
@@ -429,6 +433,8 @@ export class LabelEditor {
     this.layer?.field.close();
     const label = { ...session.label, text: session.label.text.trimEnd() };
     this.selectedId = undefined;
+    // At once, not after the gesture: the tap that closes this label may open the next one.
+    this.showCreation();
     if (!commit) {
       const app = this.app;
       if (app && remember && session.label.text) {
@@ -477,6 +483,7 @@ export class LabelEditor {
     this.mutate(store => store.remove(id));
     this.selectedId = undefined;
     this.syncChrome();
+    this.showCreation();
   }
 
   duplicate(id: string) {
@@ -507,6 +514,7 @@ export class LabelEditor {
     });
     this.selectedId = undefined;
     this.syncChrome();
+    this.showCreation();
     app.surface.element.focus({ preventScroll: true });
     app.say(words.stuck);
   }
@@ -557,12 +565,13 @@ export class LabelEditor {
 
   /** Bring selection outline, handle, tab stops, bar and field in line with the labels. */
   syncChrome() {
-    // Selection ends in several ways (a tap on a free spot, Pronto, Apagar, another page): all of them pass here.
-    if (!this.selectedId && this.creation) queueMicrotask(() => this.showCreation());
     const layer = this.layer;
     if (!layer || this.mode !== 'label') return;
     const list = this.effective(this.known);
     if (this.selectedId && !list.some(label => label.id === this.selectedId)) this.selectedId = undefined;
+    // Every way of letting go of a label shows the choices for the next one at once. This catches
+    // the one that happens while drawing: the selected label is gone (Desfazer took it away).
+    if (!this.selectedId && this.creation) queueMicrotask(() => this.showCreation());
     const entries: LabelEntry[] = list.map(label => ({ label, layout: layoutOf(label) }));
     const selected = entries.find(entry => entry.label.id === this.selectedId);
     layer.syncLabels(entries, this.selectedId, label => this.describe(label));
