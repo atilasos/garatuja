@@ -342,3 +342,52 @@ test('however a label is let go, the very next gesture uses the choices made in 
   await choose(page, 'Muito largo');
   expect((await labelsOf(page)).map(label => label.width)).toEqual([undefined, 'wider', 'wider', 'wider']);
 });
+
+test('a wide balloon whose long tail bulges off the sheet comes back whole from a .garatuja file', async ({ page }, testInfo) => {
+  await ready(page);
+  await fillDetails(page, { title: 'A cauda' });
+  /** Painted pixels of the label layer in its top rows: a tail cut by the edge of the sheet leaves ink there. */
+  const topInk = () => page.evaluate(() => {
+    const data = window.__garatuja!.app.surface.labels.getImageData(0, 0, 1600, 2).data;
+    let count = 0;
+    for (let i = 3; i < data.length; i += 4) if (data[i]) count++;
+    return count;
+  });
+  await choose(page, 'Legenda');
+  await choose(page, 'Balão de fala');
+  await choose(page, 'Largo');
+  // Drag from what the balloon points at, in the top-left corner, to where its text goes.
+  const sheet = await page.getByRole('group', { name: 'Folha de desenho' }).boundingBox();
+  if (!sheet) throw new Error('Missing sheet');
+  const at = (x: number, y: number) => [sheet.x + sheet.width * x / 1600, sheet.y + sheet.height * y / 1200] as const;
+  await page.mouse.move(...at(20, 20));
+  await page.mouse.down();
+  await page.mouse.move(...at(1450, 80), { steps: 8 });
+  await page.mouse.up();
+  await page.keyboard.type('Olá');
+  await choose(page, 'Pronto');
+  const made = (await labelsOf(page))[0];
+  expect(made).toMatchObject({ shape: 'speech', width: 'wide', text: 'Olá' });
+  // In the editor the edge of this long tail swings above the sheet.
+  expect(await topInk()).toBeGreaterThan(0);
+
+  await page.waitForFunction(() => window.__garatuja?.app.documents.hasUnsavedChanges === false);
+  await choose(page, 'Abrir');
+  const downloading = page.waitForEvent('download');
+  await page.getByRole('listitem').filter({ hasText: 'A cauda' }).getByRole('button', { name: 'Guardar .garatuja' }).click();
+  const path = testInfo.outputPath('tail.garatuja');
+  await (await downloading).saveAs(path);
+  const chooser = page.waitForEvent('filechooser');
+  await choose(page, 'Importar .garatuja');
+  await (await chooser).setFiles(path);
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  const imported = (await labelsOf(page))[0];
+  expect(imported).toMatchObject({ shape: 'speech', width: 'wide', text: 'Olá' });
+  expect(await topInk()).toBe(0);
+  // Balloon and tail moved down together, by no more than the bulge.
+  const down = imported.y - made.y;
+  expect(down).toBeGreaterThan(20);
+  expect(down).toBeLessThan(90);
+  expect((imported.target?.y ?? 0) - (made.target?.y ?? 0)).toBe(down);
+  expect(imported.x).toBe(made.x);
+});

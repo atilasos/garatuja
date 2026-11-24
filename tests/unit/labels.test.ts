@@ -4,7 +4,7 @@ import {
   legibleInk, contrastWithWhite, movedLabel, nextBadge, onColor, shoutPoints, thoughtTrail, typeOf, typePatch, wrapText,
   type MeasureContext,
 } from '../../src/core/labels';
-import { CANVAS_H, CANVAS_W, type LabelObject } from '../../src/core/types';
+import { CANVAS_H, CANVAS_W, type LabelObject, type Point } from '../../src/core/types';
 import { canvasFont, fontDef, fontDefs } from '../../src/fonts/stacks';
 
 /** Every glyph is half a font-size wide, whatever the font: wrapping becomes predictable. */
@@ -200,6 +200,50 @@ describe('bringing an imported wide balloon onto the sheet', () => {
     expect((kept.target?.y ?? 0) - kept.y).toBeCloseTo(30 - placed.y, 6);
     // A balloon already on the sheet is returned as it is.
     expect(keptOnSheet(kept, ruler())).toBe(kept);
+  });
+
+  it('counts the curved edges of a tail, which swing wider than its tip', () => {
+    /** The points the two edges of a speech tail pass through, sampled along the curves. */
+    const tailPoints = (item: LabelObject) => {
+      const { bounds } = layoutLabel(item, ruler());
+      const tail = ellipseTail({ x: bounds.x + bounds.w / 2, y: bounds.y + bounds.h / 2 }, bounds.w / 2, bounds.h / 2, item.target!, item.size * .95);
+      if (!tail) throw new Error('This balloon has no tail');
+      const curve = (from: Point, control: Point, to: Point) => Array.from({ length: 101 }, (_, i) => {
+        const t = i / 100;
+        return { x: (1 - t) ** 2 * from.x + 2 * t * (1 - t) * control.x + t * t * to.x, y: (1 - t) ** 2 * from.y + 2 * t * (1 - t) * control.y + t * t * to.y };
+      });
+      return [...curve(tail.p2, tail.c2, tail.tip), ...curve(tail.tip, tail.c1, tail.p1)];
+    };
+    // A wide balloon at the top right, its tail drawn all the way to the top-left corner of the sheet.
+    const made = label({ kind: 'balloon', shape: 'speech', width: 'wide', size: 60, text: 'Olá', x: 1350, y: 20, target: { x: 20, y: 20 } });
+    const placed = { ...made, ...movedLabel(made, layoutLabel(made, ruler()), 0, 0) };
+    const stroke = layoutLabel(placed, ruler()).lineWidth / 2;
+    expect(placed.target).toEqual({ x: 20, y: 20 });
+    // Tip and balloon are on the sheet, but an edge of the long tail bulges well above it.
+    expect(Math.min(...tailPoints(placed).map(point => point.y))).toBeLessThan(-30);
+    const kept = keptOnSheet(placed, ruler());
+    const points = tailPoints(kept);
+    expect(Math.min(...points.map(point => point.y))).toBeGreaterThanOrEqual(stroke);
+    expect(Math.min(...points.map(point => point.x))).toBeGreaterThanOrEqual(stroke);
+    expect(kept.width).toBe('wide');
+    // Balloon and tail moved together, and no further than the bulge required.
+    expect((kept.target?.y ?? 0) - kept.y).toBeCloseTo(20 - placed.y, 6);
+    expect(kept.y - placed.y).toBeLessThan(80);
+    expect(keptOnSheet(kept, ruler())).toBe(kept);
+  });
+
+  it('counts the little bubbles that trail from a thought', () => {
+    const made = label({ kind: 'balloon', shape: 'thought', width: 'wide', size: 108, text: 'Hum', x: 700, y: 400, target: { x: 30, y: 420 } });
+    const circles = (item: LabelObject) => {
+      const { bounds } = layoutLabel(item, ruler());
+      const bump = item.size * .3;
+      return thoughtTrail({ x: bounds.x + bounds.w / 2, y: bounds.y + bounds.h / 2 }, bounds.w / 2 - bump, bounds.h / 2 - bump, item.target!, item.size);
+    };
+    expect(circles(made).length).toBe(3);
+    expect(Math.min(...circles(made).map(circle => circle.x - circle.r))).toBeLessThan(30);
+    const kept = keptOnSheet({ ...made, x: made.x - 20, target: { x: 10, y: 420 } }, ruler());
+    const stroke = layoutLabel(kept, ruler()).lineWidth / 2;
+    expect(Math.min(...circles(kept).map(circle => circle.x - circle.r))).toBeGreaterThanOrEqual(stroke);
   });
 
   it('takes the width away from a balloon that fits nowhere on the sheet, before moving it', () => {
