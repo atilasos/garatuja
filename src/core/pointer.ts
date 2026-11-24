@@ -190,8 +190,11 @@ export class PointerInput {
   };
 
   private hover(point: PaintPointer) {
-    this.surface.previewPanel(this.panelFor(point) ?? undefined);
-    this.selected.tool.hover?.(point, this.selected.context);
+    const panel = this.panelFor(point);
+    this.surface.previewPanel(panel ?? undefined);
+    // On a margin the tap would be refused: show no preview of a mark that cannot be made.
+    if (panel === null) this.surface.clearOverlay();
+    else this.selected.tool.hover?.(point, this.selected.context);
   }
 
   private move = (event: PointerEvent) => {
@@ -209,8 +212,10 @@ export class PointerInput {
       const point = this.point(sample, box, active.previous);
       tool.move(point, active.previous, context);
       active.previous = point;
+      // After every sample, not once per event: a tool that reads the drawing (Esborratar) must find
+      // the same pixels outside the panel however the browser groups the samples.
+      this.surface.confine();
     }
-    this.surface.confine();
   };
 
   private up = (event: PointerEvent) => {
@@ -227,7 +232,10 @@ export class PointerInput {
     if (!active) return;
     this.active = undefined;
     const { tool, context } = active.activeTool;
-    if (point.x !== active.previous.x || point.y !== active.previous.y) tool.move(point, active.previous, context);
+    if (point.x !== active.previous.x || point.y !== active.previous.y) {
+      tool.move(point, active.previous, context);
+      this.surface.confine();
+    }
     tool.up(point, context);
     this.surface.confine();
     if (!tool.manualCommit) context.commit();
