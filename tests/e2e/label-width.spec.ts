@@ -1,0 +1,152 @@
+import { readFile } from 'node:fs/promises';
+import { expect, test, type Page } from '@playwright/test';
+import type { LabelObject } from '../../src/core/types';
+import { fillDetails } from './work-details';
+
+async function ready(page: Page) {
+  await page.goto('/');
+  await expect(page.getByRole('button', { name: 'Pintar', exact: true })).toBeVisible();
+  await page.waitForFunction(() => Boolean(window.__garatuja));
+}
+
+const control = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
+const choose = (page: Page, name: string) => control(page, name).click();
+const widths = (page: Page) => page.getByRole('toolbar', { name: 'Largura do balão' });
+
+async function tap(page: Page, x: number, y: number) {
+  const box = await page.getByRole('group', { name: 'Folha de desenho' }).boundingBox();
+  if (!box) throw new Error('Missing sheet');
+  await page.mouse.click(box.x + box.width * x / 1600, box.y + box.height * y / 1200);
+}
+
+/** The labels as the surface holds them (private at compile time, plain data at run time). */
+function labelsOf(page: Page) {
+  return page.evaluate(() => {
+    const surface = window.__garatuja!.app.surface as unknown as { labelObjects: LabelObject[] };
+    return structuredClone(surface.labelObjects);
+  });
+}
+
+/** The outline of a label on the sheet, in page pixels. */
+async function shape(page: Page, name: RegExp) {
+  const sheet = await page.getByRole('group', { name: 'Folha de desenho' }).boundingBox();
+  const item = await page.getByRole('button', { name }).boundingBox();
+  if (!sheet || !item) throw new Error('Missing label');
+  const scale = 1600 / sheet.width;
+  return { x: (item.x - sheet.x) * scale, y: (item.y - sheet.y) * scale, w: item.width * scale, h: item.height * scale };
+}
+
+const question = 'E se pedíssemos uma avaliação?';
+
+test('«Largura do balão» widens a balloon when it is made, selected or being typed, and the choice is undone and saved', async ({ page }, testInfo) => {
+  await ready(page);
+  await fillDetails(page, { title: 'A avaliação' });
+  await choose(page, 'Legenda');
+  // Only balloons and the narrator box have a width to choose.
+  await expect(widths(page)).toHaveCount(0);
+  for (const kind of ['Só texto', 'Número']) {
+    await choose(page, kind);
+    await expect(widths(page)).toHaveCount(0);
+  }
+  for (const kind of ['Pensamento', 'Grito', 'Narrador', 'Balão de fala']) {
+    await choose(page, kind);
+    await expect(widths(page).getByRole('button')).toHaveText(['Estreito', 'Largo', 'Muito largo']);
+    await expect(control(page, 'Estreito')).toHaveAttribute('aria-pressed', 'true');
+  }
+
+  // The narrow default is how balloons were always drawn: the field is absent.
+  await tap(page, 800, 400);
+  await page.keyboard.type(question);
+  await choose(page, 'Pronto');
+  let labels = await labelsOf(page);
+  expect(labels).toHaveLength(1);
+  expect('width' in labels[0]).toBe(false);
+  const item = /Balão de fala: E se pedíssemos/;
+  const narrow = await shape(page, item);
+
+  // Selected: the panel shows its width, and another choice re-wraps it around the same centre.
+  await tap(page, 800, 400);
+  await expect(control(page, 'Estreito')).toHaveAttribute('aria-pressed', 'true');
+  await choose(page, 'Largo');
+  await expect(control(page, 'Largo')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('.hint')).toHaveText('Balão largo: cabem mais palavras em cada linha.');
+  expect((await labelsOf(page))[0].width).toBe('wide');
+  const wide = await shape(page, item);
+  expect(wide.w).toBeGreaterThan(narrow.w * 1.4);
+  expect(wide.h).toBeLessThan(narrow.h * .8);
+  expect(Math.abs(wide.x + wide.w / 2 - narrow.x - narrow.w / 2)).toBeLessThan(3);
+  expect(Math.abs(wide.y + wide.h / 2 - narrow.y - narrow.h / 2)).toBeLessThan(3);
+
+  await choose(page, 'Desfazer');
+  expect('width' in (await labelsOf(page))[0] && (await labelsOf(page))[0].width !== undefined).toBe(false);
+  expect((await shape(page, item)).w).toBeCloseTo(narrow.w, 0);
+  await choose(page, 'Refazer');
+  expect((await labelsOf(page))[0].width).toBe('wide');
+
+  await choose(page, 'Muito largo');
+  expect((await labelsOf(page))[0].width).toBe('wider');
+  const wider = await shape(page, item);
+  expect(wider.w).toBeGreaterThan(wide.w * 1.2);
+  // At the largest letters the balloon stops at the edges of the sheet.
+  await choose(page, 'Máximo');
+  const largest = await shape(page, item);
+  expect(largest.x).toBeGreaterThanOrEqual(0);
+  expect(largest.x + largest.w).toBeLessThanOrEqual(1600);
+  await choose(page, 'Desfazer');
+
+  // A label that stops being a balloon loses the field; back as a balloon, it takes the choice in the panel.
+  await choose(page, 'Legenda com seta');
+  await expect(widths(page)).toHaveCount(0);
+  expect((await labelsOf(page))[0]).toMatchObject({ kind: 'callout' });
+  expect((await labelsOf(page))[0].width).toBeUndefined();
+  await choose(page, 'Narrador');
+  await expect(control(page, 'Muito largo')).toHaveAttribute('aria-pressed', 'true');
+  expect((await labelsOf(page))[0]).toMatchObject({ kind: 'balloon', shape: 'box', width: 'wider' });
+  await choose(page, 'Balão de fala');
+  expect((await labelsOf(page))[0]).toMatchObject({ kind: 'balloon', shape: 'speech', width: 'wider' });
+  // A tap on a free spot lets go of the selected balloon; from then on the panel sets the next one.
+  await tap(page, 1450, 1100);
+  expect(await labelsOf(page)).toHaveLength(1);
+
+  // A new balloon takes the choice in the panel, and the choice can change while typing.
+  await choose(page, 'Largo');
+  expect((await labelsOf(page))[0].width).toBe('wider');
+  await tap(page, 800, 950);
+  await page.keyboard.type('Boa ideia, vamos perguntar à professora.');
+  await choose(page, 'Pronto');
+  labels = await labelsOf(page);
+  expect(labels.map(label => label.width)).toEqual(['wider', 'wide']);
+  await tap(page, 250, 130);
+  await page.keyboard.type('Entretanto, na sala ao lado.');
+  await choose(page, 'Estreito');
+  await choose(page, 'Pronto');
+  labels = await labelsOf(page);
+  expect(labels.map(label => label.width)).toEqual(['wider', 'wide', undefined]);
+  expect('width' in labels[2] && labels[2].width !== undefined).toBe(false);
+
+  // Saved with the page, copied with it, and carried by the file.
+  await page.waitForFunction(() => window.__garatuja?.app.documents.hasUnsavedChanges === false);
+  await page.reload();
+  await page.waitForFunction(() => Boolean(window.__garatuja));
+  expect((await labelsOf(page)).map(label => label.width)).toEqual(['wider', 'wide', undefined]);
+  await choose(page, 'Organizar');
+  await choose(page, 'Duplicar página');
+  await expect(control(page, 'Página 2')).toHaveAttribute('aria-pressed', 'true');
+  await page.keyboard.press('Escape');
+  expect((await labelsOf(page)).map(label => label.width)).toEqual(['wider', 'wide', undefined]);
+
+  await page.waitForFunction(() => window.__garatuja?.app.documents.hasUnsavedChanges === false);
+  await choose(page, 'Abrir');
+  const downloading = page.waitForEvent('download');
+  await page.getByRole('listitem').filter({ hasText: 'A avaliação' }).getByRole('button', { name: 'Guardar .garatuja' }).click();
+  const path = testInfo.outputPath('balloons.garatuja');
+  await (await downloading).saveAs(path);
+  const archive = JSON.parse(await readFile(path, 'utf8'));
+  expect(archive.version).toBe(2);
+  expect(archive.works[0].pages[0].labels.map((label: LabelObject) => label.width ?? null)).toEqual(['wider', 'wide', null]);
+  const chooser = page.waitForEvent('filechooser');
+  await choose(page, 'Importar .garatuja');
+  await (await chooser).setFiles(path);
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  expect((await labelsOf(page)).map(label => label.width)).toEqual(['wider', 'wide', undefined]);
+});
