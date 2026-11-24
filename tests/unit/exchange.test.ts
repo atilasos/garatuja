@@ -1,6 +1,7 @@
 import { crc32, deflateSync } from 'node:zlib';
 import { expect, test } from 'vitest';
 import type { ProjectRecord } from '../../src/core/types';
+import { layoutLabel } from '../../src/core/labels';
 import { archiveVolumes, deserializeWorks, serializeWorks } from '../../src/features/exchange/format';
 
 function chunk(type: string, contents: Uint8Array) {
@@ -152,4 +153,59 @@ test('round-trips the width of a balloon, leaves it out when unset and rejects u
   for (const width of ['"huge"', '"normal"', '2', 'true', 'null']) {
     await expect(deserializeWorks(new Blob([json.replace('"width":"wide"', '"width":' + width)]))).rejects.toThrow();
   }
+});
+
+/** Every glyph is half a font-size wide, whatever the font. */
+function ruler() {
+  const context = {
+    font: '',
+    measureText(text: string) {
+      const size = Number(/(\d+(?:\.\d+)?)px/.exec(context.font)?.[1] ?? 10);
+      return { width: Array.from(text).length * size / 2 };
+    },
+  };
+  return context;
+}
+
+test('brings a wide balloon of an imported file back onto the sheet, and leaves the other labels where they are', async () => {
+  const original = work();
+  const balloon = { ...original.pages[0].labels[0], x: 1000, y: 300, size: 60, text: 'uma frase bastante comprida para um balão', target: { x: 1300, y: 700 } };
+  original.pages = [{ ...original.pages[0], labels: [balloon, { ...balloon, id: 'wider', width: 'wider' }, { ...balloon, id: 'low', width: 'wide', y: 1150 }] }];
+  const file = await serializeWorks([original]);
+  const [imported] = await deserializeWorks(file, undefined, ruler());
+  const [narrow, wider, low] = imported.pages[0].labels;
+  // A label without the field keeps its place, as files always did.
+  expect(narrow).toMatchObject({ x: 1000, y: 300, target: { x: 1300, y: 700 } });
+  expect('width' in narrow).toBe(false);
+  for (const label of [wider, low]) {
+    const { bounds } = layoutLabel(label, ruler());
+    expect(label.x).toBeGreaterThanOrEqual(0);
+    expect(label.y).toBeGreaterThanOrEqual(0);
+    expect(label.x + bounds.w).toBeLessThanOrEqual(1600);
+    expect(label.y + bounds.h).toBeLessThanOrEqual(1200);
+  }
+  expect(wider.x).toBeLessThan(1000);
+  expect(wider.y).toBe(300);
+  // The tail travels with the balloon.
+  expect((wider.target?.x ?? 0) - wider.x).toBe(300);
+  expect(low.y).toBeLessThan(1150);
+  // Without a way to measure text (a plain parse), the file is read as it is.
+  const [plain] = await deserializeWorks(file);
+  expect(plain.pages[0].labels[1]).toMatchObject({ x: 1000, width: 'wider' });
+});
+
+test('rejects a text draft whose tap lies outside every panel of a page that confines drawing', async () => {
+  const original = work();
+  const panels = [{ x: 100, y: 100, w: 600, h: 600, r: 300 }];
+  const draft = { x: 300, y: 380, size: 40, font: 'andika', color: '#112233', text: 'ab' };
+  const archive = async (anchor: { x: number; y: number }, panelClip?: false) => {
+    const page = { ...original.pages[0], panels, writingDraft: { ...draft, anchor }, ...(panelClip === false ? { panelClip } : {}) };
+    return deserializeWorks(await serializeWorks([{ ...original, pages: [page] }]));
+  };
+  await expect(archive({ x: 400, y: 400 })).resolves.toHaveLength(1);
+  // Inside the bounding box of the panel, but in the corner its rounding cuts away.
+  await expect(archive({ x: 110, y: 110 })).rejects.toThrow();
+  await expect(archive({ x: 50, y: 400 })).rejects.toThrow();
+  // When the child chose to draw across the panels, a text may start anywhere.
+  await expect(archive({ x: 110, y: 110 }, false)).resolves.toHaveLength(1);
 });

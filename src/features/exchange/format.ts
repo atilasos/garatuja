@@ -1,4 +1,5 @@
-import { maxPanels, minPanelSide, snapPanel } from '../../core/panels';
+import { keptOnSheet, type MeasureContext } from '../../core/labels';
+import { maxPanels, minPanelSide, panelAt, snapPanel } from '../../core/panels';
 import { CANVAS_H, CANVAS_W, type LabelObject, type PagePanel, type PageRecord, type ProjectRecord } from '../../core/types';
 import { maxPages } from '../pages/operations';
 
@@ -155,7 +156,7 @@ function parsePanels(value: unknown): PagePanel[] {
   });
 }
 
-function label(value: unknown): LabelObject {
+function label(value: unknown, measure?: MeasureContext): LabelObject {
   const data = record(value);
   const { kind, shape, width } = data;
   requireValue(kind === 'text' || kind === 'balloon' || kind === 'callout');
@@ -164,10 +165,13 @@ function label(value: unknown): LabelObject {
   const location = (point: Record<string, unknown>) => ({ x: finite(point.x), y: finite(point.y) });
   const size = finite(data.size);
   requireValue(size > 0);
-  return { id: crypto.randomUUID(), kind, ...location(data), size, text: str(data.text),
+  const parsed: LabelObject = { id: crypto.randomUUID(), kind, ...location(data), size, text: str(data.text),
     font: str(data.font), color: str(data.color), shape,
     target: data.target === undefined ? undefined : location(record(data.target)),
     badge: data.badge === undefined ? undefined : str(data.badge), ...(width ? { width } : {}) };
+  // A file can add a width to a balloon that sat near an edge. Text can only be measured in the
+  // browser: there, a wide balloon is brought back onto the sheet. Other labels stay as files always had them.
+  return width && measure ? keptOnSheet(parsed, measure) : parsed;
 }
 
 function comment(value: unknown): ProjectRecord['comments'][number] {
@@ -196,7 +200,8 @@ function decodePng(value: unknown): Png {
   return { blob: new Blob([bytes], { type: 'image/png' }), width: header.getUint32(16), height: header.getUint32(20) };
 }
 
-export async function deserializeWorks(file: Blob, verifyImage?: (image: Blob) => Promise<void>): Promise<ProjectRecord[]> {
+export async function deserializeWorks(file: Blob, verifyImage?: (image: Blob) => Promise<void>,
+  measure?: MeasureContext): Promise<ProjectRecord[]> {
   requireValue(file.size > 0 && file.size <= maxFileBytes);
   const parsed: unknown = JSON.parse(await file.text());
   const archive = record(parsed);
@@ -221,9 +226,13 @@ export async function deserializeWorks(file: Blob, verifyImage?: (image: Blob) =
     const importedPages: PageRecord[] = records.map(value => {
       const { text, labels, bitmap, paper, foreground, thumb, writingDraft, panels, panelClip } = record(value);
       requireValue(panelClip === undefined || typeof panelClip === 'boolean');
-      return { id: crypto.randomUUID(), writingDraft: writingDraft === undefined ? undefined : parseWritingDraft(writingDraft), text: str(text), labels: array(labels).map(label), bitmap: png(bitmap),
+      const frames = panels === undefined ? undefined : parsePanels(panels);
+      const draft = writingDraft === undefined ? undefined : parseWritingDraft(writingDraft);
+      // A text started on a page that confines drawing belongs to the panel that was tapped.
+      requireValue(!draft?.anchor || !frames || panelClip === false || panelAt(frames, draft.anchor));
+      return { id: crypto.randomUUID(), writingDraft: draft, text: str(text), labels: array(labels).map(item => label(item, measure)), bitmap: png(bitmap),
         paper: png(paper), foreground: foreground === undefined ? undefined : png(foreground), thumb: png(thumb, true),
-        ...(panels === undefined ? {} : { panels: parsePanels(panels) }), ...(panelClip === false ? { panelClip } : {}) };
+        ...(frames ? { panels: frames } : {}), ...(panelClip === false ? { panelClip } : {}) };
     });
     const speed = finite(fps);
     requireValue(speed > 0 && speed <= 60);

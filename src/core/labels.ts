@@ -449,6 +449,11 @@ Pick<LabelObject, 'x' | 'y' | 'target'> {
   return target ? { x, y, target } : { x, y };
 }
 
+/** A label as it is, brought back onto the sheet when its shape reaches past an edge. The target travels with it. */
+export function keptOnSheet(label: LabelObject, ctx: MeasureContext): LabelObject {
+  return { ...label, ...movedLabel(label, layoutLabel(label, ctx), 0, 0) };
+}
+
 /* ------------------------------------------------------------------ */
 /* Drawing                                                             */
 /* ------------------------------------------------------------------ */
