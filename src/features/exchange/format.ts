@@ -1,4 +1,5 @@
-import { CANVAS_H, CANVAS_W, type LabelObject, type PageRecord, type ProjectRecord } from '../../core/types';
+import { maxPanels } from '../../core/panels';
+import { CANVAS_H, CANVAS_W, type LabelObject, type PagePanel, type PageRecord, type ProjectRecord } from '../../core/types';
 import { maxPages } from '../pages/operations';
 
 export const maxFileBytes = 160 * 1024 * 1024;
@@ -43,8 +44,10 @@ export async function serializeWorks(projects: readonly ProjectRecord[], limit =
   for (const { title, author, audience, fps, comments, pages } of projects) {
     if (!pages.length || pages.length > maxPages) throw new Error('Unsupported page count');
     const records = [];
-    for (const { text, labels, bitmap, paper, foreground, thumb, writingDraft } of pages) {
-      records.push({ text, labels, writingDraft, bitmap: await asset(bitmap), paper: await asset(paper),
+    for (const { text, labels, bitmap, paper, foreground, thumb, writingDraft, panels, panelClip } of pages) {
+      // Optional fields are left out when unset: an older Garatuja ignores the ones it does not know.
+      records.push({ text, labels, writingDraft, panels: panels?.length ? panels : undefined,
+        panelClip: panelClip === false ? false : undefined, bitmap: await asset(bitmap), paper: await asset(paper),
         foreground: foreground && await asset(foreground), thumb: await asset(thumb) });
     }
     works.push({ title, author, audience, fps, comments, pages: records });
@@ -131,6 +134,18 @@ function parseWritingDraft(value: unknown) {
   return { x: finite(draft.x), y: finite(draft.y), size, text: str(draft.text), font: str(draft.font), color: str(draft.color) };
 }
 
+function parsePanels(value: unknown): PagePanel[] {
+  const panels = array(value);
+  requireValue(panels.length > 0 && panels.length <= maxPanels);
+  return panels.map(item => {
+    const panel = record(item);
+    const [x, y, w, h, r] = [panel.x, panel.y, panel.w, panel.h, panel.r].map(finite);
+    requireValue(w > 0 && h > 0 && x >= 0 && y >= 0 && x + w <= CANVAS_W && y + h <= CANVAS_H);
+    requireValue(r >= 0 && r <= Math.min(w, h) / 2);
+    return { x, y, w, h, r };
+  });
+}
+
 function label(value: unknown): LabelObject {
   const data = record(value);
   const { kind, shape } = data;
@@ -194,9 +209,11 @@ export async function deserializeWorks(file: Blob, verifyImage?: (image: Blob) =
     const records = array(pages);
     requireValue(records.length > 0 && records.length <= maxPages);
     const importedPages: PageRecord[] = records.map(value => {
-      const { text, labels, bitmap, paper, foreground, thumb, writingDraft } = record(value);
+      const { text, labels, bitmap, paper, foreground, thumb, writingDraft, panels, panelClip } = record(value);
+      requireValue(panelClip === undefined || typeof panelClip === 'boolean');
       return { id: crypto.randomUUID(), writingDraft: writingDraft === undefined ? undefined : parseWritingDraft(writingDraft), text: str(text), labels: array(labels).map(label), bitmap: png(bitmap),
-        paper: png(paper), foreground: foreground === undefined ? undefined : png(foreground), thumb: png(thumb, true) };
+        paper: png(paper), foreground: foreground === undefined ? undefined : png(foreground), thumb: png(thumb, true),
+        ...(panels === undefined ? {} : { panels: parsePanels(panels) }), ...(panelClip === false ? { panelClip } : {}) };
     });
     const speed = finite(fps);
     requireValue(speed > 0 && speed <= 60);

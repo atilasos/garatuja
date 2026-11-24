@@ -78,3 +78,44 @@ test('preserves an unplaced writing draft in an archive', async () => {
   const [imported] = await deserializeWorks(await serializeWorks([original]));
   expect(imported.pages[0].writingDraft).toEqual(writingDraft);
 });
+
+test('round-trips comic panels and the choice to draw across them, and leaves both out when unset', async () => {
+  const original = work();
+  const panels = [{ x: 48, y: 48, w: 732, h: 1104, r: 18 }, { x: 820, y: 48, w: 732, h: 1104, r: 18 }];
+  original.pages[0] = { ...original.pages[0], panels, panelClip: false };
+  const file = await serializeWorks([original]);
+  const archive = JSON.parse(await file.text());
+  // The format number stays: an older Garatuja opens this file and ignores the fields it does not know.
+  expect(archive.version).toBe(2);
+  expect(Object.keys(archive.works[0].pages[1]).sort()).toEqual(['bitmap', 'foreground', 'labels', 'paper', 'text', 'thumb']);
+  const [imported] = await deserializeWorks(file);
+  expect(imported.pages[0].panels).toEqual(panels);
+  expect(imported.pages[0].panelClip).toBe(false);
+  expect('panels' in imported.pages[1]).toBe(false);
+  expect('panelClip' in imported.pages[1]).toBe(false);
+  const confined = { ...original, pages: [{ ...original.pages[0], panelClip: true }] };
+  const [again] = await deserializeWorks(await serializeWorks([confined]));
+  expect(again.pages[0].panels).toEqual(panels);
+  expect('panelClip' in again.pages[0]).toBe(false);
+});
+
+test('rejects comic panels that are malformed, off the sheet or too many', async () => {
+  const original = work();
+  original.pages = [{ ...original.pages[0], panels: [{ x: 48, y: 48, w: 732, h: 1104, r: 18 }] }];
+  const json = await (await serializeWorks([original])).text();
+  const withPanels = (panels: unknown, panelClip?: unknown) => {
+    const archive = JSON.parse(json);
+    archive.works[0].pages[0].panels = panels;
+    if (panelClip !== undefined) archive.works[0].pages[0].panelClip = panelClip;
+    return deserializeWorks(new Blob([JSON.stringify(archive)]));
+  };
+  const good = { x: 48, y: 48, w: 732, h: 1104, r: 18 };
+  await expect(withPanels([good])).resolves.toHaveLength(1);
+  for (const bad of [
+    'panels', [], [null], [{ ...good, x: '48' }], [{ ...good, w: 0 }], [{ ...good, x: -1 }], [{ ...good, w: 1600 }],
+    [{ ...good, h: 1200 }], [{ ...good, r: -1 }], [{ ...good, r: 400 }], [{ x: 48, y: 48, w: 732, h: 1104 }],
+    [{ ...good, y: Number.NaN }], Array(25).fill(good),
+  ]) await expect(withPanels(bad)).rejects.toThrow();
+  await expect(withPanels([good], 'no')).rejects.toThrow();
+  await expect(withPanels([good], 0)).rejects.toThrow();
+});
