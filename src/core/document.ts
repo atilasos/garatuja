@@ -1,5 +1,6 @@
 import { t } from './i18n';
 import { png, viewport } from './canvas';
+import { usablePanels } from './panels';
 import type { PointerInput } from './pointer';
 import type { Draft, Recovery, Storage } from './storage';
 import type { Store } from './store';
@@ -19,9 +20,9 @@ export function createPage(color = '#ffffff', starter?: StarterDef): PageRecord 
   const bitmap = png(paper.canvas);
   const thumbnail = png(thumb.canvas);
   const foreground = top && png(top.canvas);
-  const panels = starter?.panels?.(CANVAS_W, CANVAS_H);
+  const panels = usablePanels(starter?.panels?.(CANVAS_W, CANVAS_H));
   return { id: crypto.randomUUID(), bitmap, paper: bitmap, thumb: thumbnail, foreground, labels: [], text: '',
-    ...(panels?.length ? { panels } : {}) };
+    ...(panels.length ? { panels } : {}) };
 }
 
 export function createProject(page: PageRecord): ProjectRecord {

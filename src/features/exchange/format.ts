@@ -148,8 +148,9 @@ function parsePanels(value: unknown): PagePanel[] {
     const data = record(item);
     const [x, y, w, h, r] = [data.x, data.y, data.w, data.h, data.r].map(finite);
     requireValue(w > 0 && h > 0 && x >= 0 && y >= 0 && x + w <= CANVAS_W && y + h <= CANVAS_H);
-    requireValue(r >= 0 && r <= Math.min(w, h) / 2);
-    // Judge the panel as the surface will use it: on whole pixels, and large enough to draw in.
+    requireValue(r >= 0);
+    // Judge the panel as the surface will use it: on whole pixels, with corners no rounder than
+    // the app draws, and large enough to draw in. A larger radius is reduced, not refused.
     const panel = snapPanel({ x, y, w, h, r });
     requireValue(panel.w >= minPanelSide && panel.h >= minPanelSide);
     return panel;

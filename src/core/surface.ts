@@ -2,7 +2,7 @@ import { copyCanvas, png, viewport } from './canvas';
 import { clampRect, rgbToHex, seededRandom, unionRect } from './draw';
 import { applyDelta, capturePatch, History, HISTORY_BUDGET } from './history';
 import { basicLabels, type LabelRenderer } from './labels';
-import { intersectRect, nearestPanel, outsideRects, panelAt, snapPanel } from './panels';
+import { intersectRect, nearestPanel, outsideRects, panelAt, usablePanels } from './panels';
 import { CANVAS_H, CANVAS_W, type LabelObject, type L10n, type PagePanel, type PageRecord, type Rect, type SoundId } from './types';
 import type { Point, ToolContext } from './types';
 
@@ -68,7 +68,7 @@ export class Surface {
     }
     this.labelObjects = structuredClone(page.labels);
     this.hasForeground = foreground !== null;
-    this.panels = (page.panels ?? []).map(snapPanel).filter(panel => panel.w > 0 && panel.h > 0);
+    this.panels = usablePanels(page.panels);
     this.confining = page.panelClip !== false;
     this.clipOverlay();
     copyCanvas(this.ctx, bitmap);

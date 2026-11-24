@@ -10,13 +10,27 @@ export const outsidePanels: L10n = {
   en: 'This is the margin. Start inside a panel. To draw on the whole sheet, go to Arrange and turn off “Inside the panel”.',
 };
 
-/** Whole-pixel copy of a panel, so its straight edges fall between pixels and its corners stay round. */
+/**
+ * Corners are never rounder than this. The templates use 18 px; a larger radius, from a file or
+ * a template plug-in, is reduced, so text and tools can treat every panel as a gently rounded box.
+ */
+export const maxPanelRadius = 48;
+
+/**
+ * The one way a panel is made ready for use, wherever it comes from (a template, a saved page, a
+ * file): on whole pixels, so its straight edges fall between pixels, and with a possible radius.
+ */
 export function snapPanel(panel: PagePanel): PagePanel {
   const x = Math.round(panel.x);
   const y = Math.round(panel.y);
   const w = Math.round(panel.x + panel.w) - x;
   const h = Math.round(panel.y + panel.h) - y;
-  return { x, y, w, h, r: Math.max(0, Math.min(panel.r, w / 2, h / 2)) };
+  return { x, y, w, h, r: Math.max(0, Math.min(panel.r, maxPanelRadius, w / 2, h / 2)) };
+}
+
+/** The panels of a template or of a saved page, ready for use; those that round to nothing are left out. */
+export function usablePanels(panels: readonly PagePanel[] | undefined): PagePanel[] {
+  return (panels ?? []).map(snapPanel).filter(panel => panel.w > 0 && panel.h > 0);
 }
 
 /** Split an area into rows of panels: `rows[i]` is how many panels row `i` holds. */
@@ -41,10 +55,11 @@ export function panelAt(panels: readonly PagePanel[], p: Point): PagePanel | und
   return panels.find(panel => insidePanel(panel, p));
 }
 
-/** The panel under a point, or else the one whose edge is closest to it. */
+/** The panel under a point, or else the one whose rounded outline is closest to it. */
 export function nearestPanel(panels: readonly PagePanel[], p: Point): PagePanel | undefined {
-  const distance = (panel: PagePanel) => Math.hypot(
-    Math.max(panel.x - p.x, p.x - (panel.x + panel.w), 0), Math.max(panel.y - p.y, p.y - (panel.y + panel.h), 0));
+  // A rounded box is every point within `r` of the box drawn `r` further in.
+  const distance = ({ x, y, w, h, r }: PagePanel) => Math.max(0, Math.hypot(
+    Math.max(x + r - p.x, p.x - (x + w - r), 0), Math.max(y + r - p.y, p.y - (y + h - r), 0)) - r);
   return panelAt(panels, p) ?? panels.reduce<PagePanel | undefined>(
     (best, panel) => !best || distance(panel) < distance(best) ? panel : best, undefined);
 }

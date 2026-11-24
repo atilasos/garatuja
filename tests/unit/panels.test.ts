@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { insidePanel, intersectRect, outsideRects, panelAt, panelRows, snapPanel } from '../../src/core/panels';
+import {
+  insidePanel, intersectRect, maxPanelRadius, nearestPanel, outsideRects, panelAt, panelRows, snapPanel, usablePanels,
+} from '../../src/core/panels';
 import { CANVAS_H, CANVAS_W, type PagePanel, type Rect, type StarterDef } from '../../src/core/types';
 
 const starters = Object.values(import.meta.glob<StarterDef>('../../src/starters/*.ts', { eager: true, import: 'default' }));
@@ -24,6 +26,30 @@ describe('comic panel geometry', () => {
 
   it('snaps a panel to whole pixels and keeps its corner radius possible', () => {
     expect(snapPanel({ x: 10.4, y: 19.6, w: 30.2, h: 8, r: 18 })).toEqual({ x: 10, y: 20, w: 31, h: 8, r: 4 });
+  });
+
+  it('keeps corners gently rounded: a larger radius is reduced to 48 px, wherever the panel comes from', () => {
+    expect(maxPanelRadius).toBe(48);
+    expect(snapPanel({ x: 100, y: 100, w: 600, h: 600, r: 300 })).toEqual({ x: 100, y: 100, w: 600, h: 600, r: 48 });
+    expect(snapPanel({ x: 100, y: 100, w: 600, h: 600, r: 48 }).r).toBe(48);
+    // A template plug-in may declare any panel: the page keeps the usable ones, normalised the same way.
+    const plugin: StarterDef = {
+      id: 'round', label: { pt: 'Redonda', en: 'Round' }, category: { pt: 'Estruturas', en: 'Layouts' }, paper() {},
+      panels: () => [{ x: 100.4, y: 100, w: 600, h: 600, r: 300 }, { x: 800, y: 100, w: .2, h: 600, r: 0 }],
+    };
+    expect(usablePanels(plugin.panels?.(CANVAS_W, CANVAS_H))).toEqual([{ x: 100, y: 100, w: 600, h: 600, r: 48 }]);
+    expect(usablePanels(undefined)).toEqual([]);
+  });
+
+  it('measures how near a panel is to its rounded outline, not to its bounding box', () => {
+    const round: PagePanel = { x: 50, y: 50, w: 300, h: 300, r: 48 };
+    const strip: PagePanel = { x: 0, y: 0, w: 45, h: 400, r: 0 };
+    // (52, 52) is inside the box of the round panel but 17 px outside its corner; the strip is 7 px away.
+    expect(insidePanel(round, { x: 52, y: 52 })).toBe(false);
+    expect(nearestPanel([round, strip], { x: 52, y: 52 })).toBe(strip);
+    expect(nearestPanel([round, strip], { x: 70, y: 70 })).toBe(round);
+    expect(nearestPanel([round, strip], { x: 200, y: 200 })).toBe(round);
+    expect(nearestPanel([], { x: 1, y: 1 })).toBeUndefined();
   });
 
   for (const [id, rows] of Object.entries(comics)) {
