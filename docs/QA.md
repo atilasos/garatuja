@@ -224,6 +224,12 @@ O codificador GIF fica num worker separado. As licenças carregam ao abrir Créd
 - `npm run check` → tipos, lint, 315 testes unitários em 18 ficheiros e build passaram — 2026-11-24
 - `E2E_PORT=4324 npx playwright test` → 422 testes passaram e 9 ficaram fora da execução normal, em 4,9 min — 2026-11-24
 
+### Quinta revisão independente
+
+- Retomar a escrita → com Narrador e Muito largo escolhidos, abri um balão de fala estreito com Escrever e acrescentei texto. Desfazer fechou a escrita e o painel voltou a Narrador e Muito largo. Refazer reabriu-a e o painel mostrou Balão de fala e Estreito; mudar para Narrador e Largo e tocar em Pronto alterou a legenda. Antes da correção o painel ficava nas escolhas da legenda seguinte e o toque em Narrador não fazia nada. O mesmo com uma escrita cancelada e com uma legenda nova — 2026-11-24
+- `npm run check` → tipos, lint, 315 testes unitários em 18 ficheiros e build passaram — 2026-11-24
+- `E2E_PORT=4325 npx playwright test` → 423 testes passaram e 9 ficaram fora da execução normal, em 4,9 min — 2026-11-24
+
 ## Limitações observadas
 
 - Usei Chromium automatizado com ratos, teclados, toque e caneta simulados. A prova de autonomia de crianças, o toque num dispositivo físico e o tempo num Chromebook real continuam por verificar.
