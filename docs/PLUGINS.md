@@ -122,7 +122,7 @@ export default {
 
 O motor prepara `snapshot` ao iniciar o gesto e guarda um passo em `up`. Usa `overlay` para pré-visualizações e chama `markDirty` após cada alteração no bitmap. Usa `manualCommit: true` para manter um gesto aberto até chamares `c.commit()`. O motor repõe os píxeis marcados e os objetos de `c.labels` quando cancela o gesto. Usa `cancel` para limpar o estado da ferramenta. Declara `tapOnly` para concluir um gesto de toque único quando o clique fixo está ativo. Implementa `flushPending` para assentar uma pré-visualização que sobrevive ao gesto. O motor usa-o antes de gravar, mudar de ferramenta ou copiar a folha. Usa `updatePending` para atualizar uma pré-visualização que espera outro gesto quando a criança muda a cor ou uma opção.
 
-Numa página com vinhetas, o motor repõe o que a ferramenta pintar fora da vinheta onde o gesto começou e corta `overlay` pela mesma moldura. A ferramenta não precisa de código para isso, desde que marque o que altera com `markDirty`. Um gesto que comece na margem não chega à ferramenta. Declara `confined: () => false` se a ferramenta atua sobre a folha inteira ou só sobre objetos de `c.labels`.
+Numa página com vinhetas, o motor repõe o que a ferramenta pintar fora da vinheta onde o gesto começou, depois de cada amostra do ponteiro, e corta `overlay` pela mesma moldura. Na margem, `hover` não é chamado. A ferramenta não precisa de código para isso, desde que marque o que altera com `markDirty`. Um gesto que comece na margem não chega à ferramenta. Declara `confined: () => false` se a ferramenta atua sobre a folha inteira ou só sobre objetos de `c.labels`.
 
 ## Feature
 

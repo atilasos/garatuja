@@ -187,6 +187,18 @@ O codificador GIF fica num worker separado. As licenças carregam ao abrir Créd
 - `npm run check` → tipos, lint, 301 testes unitários em 18 ficheiros e build passaram — 2026-11-24
 - `E2E_PORT=4319 npx playwright test` → 411 testes passaram e 9 ficaram fora da execução normal, em 4,5 min — 2026-11-24
 
+### Revisão independente e balões largos
+
+- Texto na vinheta → em 3 tiras, cinco linhas no tamanho predefinido ficaram no campo com o aviso «Não cabe na vinheta». Em Mínimo, as cinco linhas ficaram pintadas dentro da tira. Um texto começado junto ao fundo de uma vinheta subiu para caber. Antes da correção, Pousar pintava e a moldura cortava as últimas linhas — 2026-11-24
+- Rascunho de texto → comecei em Mínimo no fundo da primeira tira, mudei para Máximo, cancelei e desfiz. O texto voltou à primeira tira. Antes da correção ia para a segunda — 2026-11-24
+- Esborratar → o mesmo percurso, a sair da vinheta e a voltar, deu o mesmo desenho com as amostras num só evento e em eventos separados. Antes da correção os dois desenhos eram diferentes — 2026-11-24
+- Margem → com Carimbo e com Pintar, a pré-visualização desapareceu entre duas tiras, com rato e com o teclado. Antes da correção o carimbo mostrava 13 474 píxeis de pré-visualização — 2026-11-24
+- Importação → uma vinheta de 0,2 px, que o arredondamento reduzia a nada, passou a ser recusada, tal como as de menos de 48 px de lado — 2026-11-24
+- Recorte → numa vinheta de 1600 × 1200 com raio 600, repor o exterior de uma folha inteira demorou 2,3 ms numa só cópia de 309 mil píxeis. O método anterior lia e reescrevia 1,44 milhões de píxeis em 5,3 ms — 2026-11-24
+- Largura do balão → «E se pedíssemos uma avaliação?» ocupou quatro linhas em Estreito, duas em Largo e uma em Muito largo. A escolha aplicou-se ao balão novo, ao selecionado e ao que estava a ser escrito, entrou em Desfazer e Refazer, e manteve-se depois de recarregar, de duplicar a página e num `.garatuja` de versão 2 — 2026-11-24
+- `npm run check` → tipos, lint, 307 testes unitários em 18 ficheiros e build passaram — 2026-11-24
+- `E2E_PORT=4321 npx playwright test` → 416 testes passaram e 9 ficaram fora da execução normal, em 4,6 min — 2026-11-24
+
 ## Limitações observadas
 
 - Usei Chromium automatizado com ratos, teclados, toque e caneta simulados. A prova de autonomia de crianças, o toque num dispositivo físico e o tempo num Chromebook real continuam por verificar.

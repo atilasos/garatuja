@@ -100,7 +100,7 @@ Pingo · Ouvir · Som · Definições
 | Linhas | `lines` | reta com qualquer pincel e o espaçamento escolhido em Pintar; Shift = ângulos de 15° |
 | Formas | `shapes` | quadrado, retângulo, círculo, elipse, triângulo, pentágono, hexágono, octógono, losango, estrelas 5/6 pontas, coração, seta; cheio/contorno; do centro/do canto; rodar |
 | Texto | `text` | escreve no bitmap; fontes: Andika, manuscrita escolar (Playwrite PT), título, máquina de escrever; tamanhos; o bloco sobe e desloca-se para a esquerda para caber na folha. A largura respeita a palavra mais longa até ao limite da folha. O aviso aparece quando o bloco excede a folha; opção Só maiúsculas em toda a interface |
-| Legenda | `label` | texto que continua editável (mover, reescrever, apagar). Em clique fixo, Só texto e Narrador abrem ao primeiro toque numa zona livre. Mover uma legenda ou a sua pega continua a usar dois cliques. Pronto mantém aberto o campo se o texto exceder a folha e liberta a seleção quando a edição é aceite; **seta de legenda** e **número** para esquemas de texto informativo; **balões** de fala/pensamento/grito para narrativa |
+| Legenda | `label` | texto que continua editável (mover, reescrever, apagar). Em clique fixo, Só texto e Narrador abrem ao primeiro toque numa zona livre. Mover uma legenda ou a sua pega continua a usar dois cliques. Pronto mantém aberto o campo se o texto exceder a folha e liberta a seleção quando a edição é aceite; **seta de legenda** e **número** para esquemas de texto informativo; **balões** de fala/pensamento/grito para narrativa. **Largura do balão** (Estreito, Largo, Muito largo) aparece para os balões e para o Narrador: o texto muda de linha a 1, 1,7 ou 2,6 vezes a largura de sempre, até 80 % da largura da folha e sem o balão sair dela. Aplica-se ao balão novo, ao selecionado e ao que está a ser escrito |
 | Encher | `fill` | sólido, gradiente linear, radial, padrões, Pincel com cinco tamanhos, limitado à zona tocada e Apagar zona para repor o papel; tolerância que respeita linhas do modelo |
 | Magia | `magic` | ≥ 60 efeitos (`MagicEffect`) em 5 categorias: pintar, cor, distorcer, padrões, página inteira |
 | Borracha | `eraser` | redonda/quadrada, 5 tamanhos; repõe o papel |
@@ -129,7 +129,11 @@ inteira, o interruptor Em toda a folha fica junto dos tamanhos.
   trabalho ter uma capa lisa e páginas com disposições diferentes.
 - **Vinhetas.** Numa página de banda desenhada, Pintar, Linhas, Formas, Carimbo, Encher, Borracha, Texto e os
   pincéis de Magia ficam dentro da vinheta onde o gesto começa, incluindo os cantos arredondados. A
-  pré-visualização mostra o mesmo corte. O Texto muda de linha na moldura da vinheta. Legenda, Mover e os
+  pré-visualização mostra o mesmo corte. Na margem não há pré-visualização. O Texto muda de linha na moldura da
+  vinheta e o bloco sobe à medida que cresce. Se não couber inteiro na vinheta, o campo fica aberto com o aviso
+  «Não cabe na vinheta. Escolhe uma letra mais pequena.» e nada é pintado. Um texto cancelado ou guardado em
+  rascunho volta à vinheta onde foi começado. Os píxeis exteriores são repostos depois de cada amostra do
+  ponteiro, para os efeitos que leem o desenho darem o mesmo resultado em qualquer navegador. Legenda, Mover e os
   efeitos de Magia em toda a folha continuam a atuar sobre a folha inteira: um balão pode sair da vinheta e um
   recorte pode passar de uma vinheta para outra. Um gesto que começa na margem ou entre vinhetas não pinta e o
   Pingo explica porquê. **Organizar → Dentro da vinheta** desliga e volta a ligar esta regra na página atual. A
@@ -153,8 +157,10 @@ inteira, o interruptor Em toda a folha fica junto dos tamanhos.
   e a posição do texto. O avanço automático tem três velocidades e para depois do último ecrã de texto.
 - O ficheiro `.garatuja` leva um ou mais trabalhos para outro dispositivo, com páginas, texto, legendas e comentários. Abrir importa os ficheiros atuais e os trabalhos individuais do formato v1.
   Cada página pode levar os campos opcionais `panels` e `panelClip`. O número da versão mantém-se: uma Garatuja
-  anterior abre o ficheiro e ignora esses campos. A importação recusa vinhetas fora da folha, com medidas
-  inválidas ou em número superior a 24.
+  anterior abre o ficheiro e ignora esses campos. A importação avalia cada vinheta já arredondada ao píxel e
+  recusa as que ficam fora da folha, as que têm medidas inválidas ou menos de 48 px de lado, e mais de 24 por
+  página. As legendas podem levar o campo opcional `width` e o rascunho de texto o campo opcional `anchor`,
+  validados da mesma forma.
 
 ## 6. Área do professor
 
@@ -256,4 +262,6 @@ Só maiúsculas aplica-se à interface e ao texto introduzido enquanto a opção
 - `StarterDef.panels` é opcional. Devolve as vinhetas de um modelo, nas mesmas coordenadas da moldura que `foreground` desenha.
 - `PageRecord.panels` é opcional. Guarda as vinhetas da página para o motor limitar cada gesto à vinheta onde começa.
 - `PageRecord.panelClip` é opcional. O valor `false` regista que a criança desligou Dentro da vinheta nessa página. A ausência do campo significa que a regra está ligada.
+- `LabelObject.width` é opcional (`'wide'` ou `'wider'`). Regista a Largura do balão escolhida para um balão ou para a caixa do Narrador. A ausência do campo é a largura estreita de sempre, por isso as legendas existentes não mudam.
+- `WritingDraft.anchor` é opcional. Guarda o toque que abriu um texto numa página com vinhetas, para o rascunho voltar à mesma vinheta mesmo que o tamanho da letra tenha mudado.
 - `Tool.confined` é opcional. Uma ferramenta devolve `false` quando o gesto atua sobre a folha inteira ou só sobre objetos vetoriais (Legenda, Mover, Magia em toda a folha, e Texto, que escolhe a vinheta ao pousar). Por omissão, o gesto fica na vinheta.
