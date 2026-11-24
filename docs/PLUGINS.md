@@ -87,7 +87,7 @@ export default {
 } satisfies StarterDef;
 ```
 
-Um modelo de banda desenhada declara também `panels(w, h)`, que devolve as vinhetas como retângulos arredondados (`PagePanel`). A página guarda-as e o motor mantém cada gesto dentro da vinheta onde começa. Usa `comic(id, label, filas)` de `src/starters/lib/art.ts` para desenhar as molduras e declarar as vinhetas com as mesmas medidas. O terceiro argumento indica quantas vinhetas tem cada fila.
+Um modelo de banda desenhada declara também `panels(w, h)`, que devolve as vinhetas como retângulos arredondados (`PagePanel`). O raio dos cantos é de 48 px no máximo: um raio maior é reduzido, e as medidas são arredondadas ao píxel. A página guarda-as e o motor mantém cada gesto dentro da vinheta onde começa. Usa `comic(id, label, filas)` de `src/starters/lib/art.ts` para desenhar as molduras e declarar as vinhetas com as mesmas medidas. O terceiro argumento indica quantas vinhetas tem cada fila.
 
 ```ts
 import { comic } from './lib/art';

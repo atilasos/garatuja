@@ -208,6 +208,15 @@ O codificador GIF fica num worker separado. As licenças carregam ao abrir Créd
 - `npm run check` → tipos, lint, 309 testes unitários em 18 ficheiros e build passaram — 2026-11-24
 - `E2E_PORT=4322 npx playwright test` → 419 testes passaram e 9 ficaram fora da execução normal, em 4,8 min — 2026-11-24
 
+### Terceira revisão independente
+
+- Raio das vinhetas → uma vinheta importada com raio 300 abriu com raio 48 e `MMMMMMMM` junto ao topo pousou com a mesma tinta que na vinheta de raio zero. O mesmo limite aplica-se às páginas guardadas e às vinhetas dos modelos — 2026-11-24
+- Tinta fora da linha → um «j» em Letra manuscrita de 116 px, começado junto à moldura, ao fundo e à direita da vinheta, pousou com os mesmos 2436 píxeis que a meio. Antes, a cauda pintava 21 linhas abaixo da vinheta e Desfazer deixava 450 píxeis na folha, porque essa tinta ficava fora da área registada — 2026-11-24
+- Escolhas da Legenda → escolhi Narrador, Muito largo, Grande, Letra manuscrita e Azul, selecionei um balão antigo estreito e larguei-o. O painel voltou às minhas escolhas e a legenda seguinte recebeu-as. Antes ficava com as do balão antigo — 2026-11-24
+- Balão largo importado → um Grito largo de cinco linhas deixado pelo editor junto ao pé da folha tinha as pontas abaixo dela. Ao importar subiu menos de 40 px e ficou inteiro, com a cauda. Um balão com `width` que não cabe em nenhuma posição voltou a estreito — 2026-11-24
+- `npm run check` → tipos, lint, 313 testes unitários em 18 ficheiros e build passaram — 2026-11-24
+- `E2E_PORT=4323 npx playwright test` → 420 testes passaram e 9 ficaram fora da execução normal, em 4,8 min — 2026-11-24
+
 ## Limitações observadas
 
 - Usei Chromium automatizado com ratos, teclados, toque e caneta simulados. A prova de autonomia de crianças, o toque num dispositivo físico e o tempo num Chromebook real continuam por verificar.
