@@ -1,4 +1,4 @@
-import { maxPanels } from '../../core/panels';
+import { maxPanels, minPanelSide, snapPanel } from '../../core/panels';
 import { CANVAS_H, CANVAS_W, type LabelObject, type PagePanel, type PageRecord, type ProjectRecord } from '../../core/types';
 import { maxPages } from '../pages/operations';
 
@@ -138,11 +138,14 @@ function parsePanels(value: unknown): PagePanel[] {
   const panels = array(value);
   requireValue(panels.length > 0 && panels.length <= maxPanels);
   return panels.map(item => {
-    const panel = record(item);
-    const [x, y, w, h, r] = [panel.x, panel.y, panel.w, panel.h, panel.r].map(finite);
+    const data = record(item);
+    const [x, y, w, h, r] = [data.x, data.y, data.w, data.h, data.r].map(finite);
     requireValue(w > 0 && h > 0 && x >= 0 && y >= 0 && x + w <= CANVAS_W && y + h <= CANVAS_H);
     requireValue(r >= 0 && r <= Math.min(w, h) / 2);
-    return { x, y, w, h, r };
+    // Judge the panel as the surface will use it: on whole pixels, and large enough to draw in.
+    const panel = snapPanel({ x, y, w, h, r });
+    requireValue(panel.w >= minPanelSide && panel.h >= minPanelSide);
+    return panel;
   });
 }
 

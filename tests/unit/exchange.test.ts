@@ -116,6 +116,13 @@ test('rejects comic panels that are malformed, off the sheet or too many', async
     [{ ...good, h: 1200 }], [{ ...good, r: -1 }], [{ ...good, r: 400 }], [{ x: 48, y: 48, w: 732, h: 1104 }],
     [{ ...good, y: Number.NaN }], Array(25).fill(good),
   ]) await expect(withPanels(bad)).rejects.toThrow();
+  // A panel is judged as the surface will use it: on whole pixels. One that rounds to nothing
+  // would leave the whole page a margin, and one smaller than a fingertip cannot be drawn in.
+  for (const bad of [
+    [{ x: 48.1, y: 48.1, w: .2, h: .2, r: .1 }], [{ ...good, w: 47 }], [{ ...good, h: 47.4, r: 10 }], [{ x: 10.5, y: 10, w: 47.9, h: 300, r: 0 }],
+  ]) await expect(withPanels(bad)).rejects.toThrow();
+  const [fractional] = await withPanels([{ x: 48.4, y: 47.6, w: 474.67, h: 532, r: 18 }, { ...good, w: 48, h: 48 }]);
+  expect(fractional.pages[0].panels).toEqual([{ x: 48, y: 48, w: 475, h: 532, r: 18 }, { x: 48, y: 48, w: 48, h: 48, r: 18 }]);
   await expect(withPanels([good], 'no')).rejects.toThrow();
   await expect(withPanels([good], 0)).rejects.toThrow();
 });

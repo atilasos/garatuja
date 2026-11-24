@@ -2,7 +2,7 @@ import { copyCanvas, png, viewport } from './canvas';
 import { clampRect, rgbToHex, seededRandom, unionRect } from './draw';
 import { applyDelta, capturePatch, History, HISTORY_BUDGET } from './history';
 import { basicLabels, type LabelRenderer } from './labels';
-import { cornerZones, intersectRect, outsideBands, panelAt, restoreOutside, snapPanel } from './panels';
+import { intersectRect, outsideRects, panelAt, snapPanel } from './panels';
 import { CANVAS_H, CANVAS_W, type LabelObject, type L10n, type PagePanel, type PageRecord, type Rect, type SoundId } from './types';
 import type { Point, ToolContext } from './types';
 
@@ -68,7 +68,7 @@ export class Surface {
     }
     this.labelObjects = structuredClone(page.labels);
     this.hasForeground = foreground !== null;
-    this.panels = (page.panels ?? []).map(snapPanel);
+    this.panels = (page.panels ?? []).map(snapPanel).filter(panel => panel.w > 0 && panel.h > 0);
     this.confining = page.panelClip !== false;
     this.clipOverlay();
     copyCanvas(this.ctx, bitmap);
@@ -316,7 +316,8 @@ export class Surface {
 
   /**
    * Put back what the current gesture painted outside its panel. Works on pixels, so it
-   * holds for tools that write image data as well as for those that draw paths.
+   * holds for tools that write image data as well as for those that draw paths. Only the
+   * pixels outside the panel are copied, straight from the snapshot: nothing is read back.
    */
   confine(everything = false) {
     const gesture = this.activeGesture;
@@ -331,13 +332,16 @@ export class Surface {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.globalAlpha = 1;
     ctx.globalCompositeOperation = 'source-over';
-    for (const { x, y, w, h } of outsideBands(area, panel)) ctx.drawImage(this.snapshot.canvas, x, y, w, h, x, y, w, h);
-    ctx.restore();
-    for (const zone of cornerZones(area, panel)) {
-      const pixels = ctx.getImageData(zone.x, zone.y, zone.w, zone.h);
-      restoreOutside(pixels.data, this.snapshot.getImageData(zone.x, zone.y, zone.w, zone.h).data, zone, panel);
-      ctx.putImageData(pixels, zone.x, zone.y);
+    const rects = outsideRects(area, panel);
+    if (rects.length) {
+      // One copy through a clip made of the rectangles. They use whole pixels and the snapshot
+      // is opaque, so the edge of the clip is exact and the pixels inside the panel are untouched.
+      ctx.beginPath();
+      for (const { x, y, w, h } of rects) ctx.rect(x, y, w, h);
+      ctx.clip();
+      ctx.drawImage(this.snapshot.canvas, area.x, area.y, area.w, area.h, area.x, area.y, area.w, area.h);
     }
+    ctx.restore();
   }
 
   commit() {

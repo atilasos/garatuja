@@ -2,6 +2,8 @@ import type { L10n, PagePanel, Point, Rect } from './types';
 
 /** A page never needs more panels than this; imported files are held to it. */
 export const maxPanels = 24;
+/** A panel narrower or shorter than this is too small to draw in: 48 px is the smallest target of the desk. */
+export const minPanelSide = 48;
 
 export const outsidePanels: L10n = {
   pt: 'Aqui é a margem. Começa dentro de uma vinheta. Para desenhar na folha toda, vai a Organizar e desliga «Dentro da vinheta».',
@@ -47,55 +49,46 @@ export function intersectRect(a: Rect, b: Rect): Rect | undefined {
   return w > 0 && h > 0 ? { x, y, w, h } : undefined;
 }
 
-/** The parts of `area` outside the bounding box of `panel`: whole rectangles that never overlap. */
-export function outsideBands(area: Rect, panel: Rect): Rect[] {
-  const inner = intersectRect(area, panel);
-  if (!inner) return area.w > 0 && area.h > 0 ? [area] : [];
-  const right = area.x + area.w;
-  const bottom = area.y + area.h;
-  return [
-    { x: area.x, y: area.y, w: area.w, h: inner.y - area.y },
-    { x: area.x, y: inner.y + inner.h, w: area.w, h: bottom - inner.y - inner.h },
-    { x: area.x, y: inner.y, w: inner.x - area.x, h: inner.h },
-    { x: inner.x + inner.w, y: inner.y, w: right - inner.x - inner.w, h: inner.h },
-  ].filter(band => band.w > 0 && band.h > 0);
-}
-
-/** The parts of `area` inside the four corner squares of a whole-pixel `panel`, where the rounding decides. */
-export function cornerZones(area: Rect, panel: PagePanel): Rect[] {
-  const side = Math.ceil(panel.r);
-  if (!side) return [];
-  const xs = [...new Set([panel.x, Math.max(panel.x + side, panel.x + panel.w - side)])];
-  const ys = [...new Set([panel.y, Math.max(panel.y + side, panel.y + panel.h - side)])];
-  const zones: Rect[] = [];
-  for (const y of ys) {
-    for (const x of xs) {
-      const zone = intersectRect(area, { x, y, w: Math.min(side, panel.x + panel.w - x), h: Math.min(side, panel.y + panel.h - y) });
-      if (zone) zones.push(zone);
-    }
-  }
-  return zones;
-}
-
 /**
- * Copy `source` over `target` wherever a pixel of `area` has its centre outside `panel`.
- * Both buffers hold the RGBA rows of `area`, which uses whole page pixels.
+ * Whole-pixel rectangles that cover exactly the pixels of `area` whose centre lies outside `panel`.
+ * `area` uses whole page pixels and `panel` is a whole-pixel panel (see `snapPanel`). The work is
+ * one small calculation per row, whatever the corner radius: nothing inside the panel is visited.
  */
-export function restoreOutside(target: Uint8ClampedArray, source: Uint8ClampedArray, area: Rect, panel: PagePanel) {
-  for (let row = 0; row < area.h; row++) {
-    const start = row * area.w * 4;
-    let from = area.w;
-    let to = 0;
-    for (let column = 0; column < area.w; column++) {
-      if (!insidePanel(panel, { x: area.x + column + .5, y: area.y + row + .5 })) continue;
-      from = Math.min(from, column);
-      to = column + 1;
-    }
-    // A panel is convex, so the pixels of a row that belong to it are one run.
-    if (from >= to) target.set(source.subarray(start, start + area.w * 4), start);
-    else {
-      target.set(source.subarray(start, start + from * 4), start);
-      target.set(source.subarray(start + to * 4, start + area.w * 4), start + to * 4);
-    }
+export function outsideRects(area: Rect, panel: PagePanel): Rect[] {
+  if (area.w <= 0 || area.h <= 0) return [];
+  const inner = intersectRect(area, panel);
+  if (!inner) return [area];
+  const areaRight = area.x + area.w;
+  const rects: Rect[] = [];
+  const add = (x: number, y: number, w: number, h: number) => { if (w > 0 && h > 0) rects.push({ x, y, w, h }); };
+  add(area.x, area.y, area.w, inner.y - area.y);
+  // Rows that cross the panel: what lies left and right of the run of pixels inside it.
+  // Consecutive rows with the same run share one rectangle, so straight edges cost two.
+  let open: { y: number; from: number; to: number } | undefined;
+  const close = (end: number) => {
+    if (!open) return;
+    add(area.x, open.y, open.from - area.x, end - open.y);
+    add(open.to, open.y, areaRight - open.to, end - open.y);
+    open = undefined;
+  };
+  const panelRight = panel.x + panel.w;
+  for (let y = inner.y; y < inner.y + inner.h; y++) {
+    const cy = y + .5;
+    const dy = Math.max(panel.y + panel.r - cy, cy - (panel.y + panel.h - panel.r), 0);
+    const inset = dy > 0 ? panel.r - Math.sqrt(Math.max(0, panel.r * panel.r - dy * dy)) : 0;
+    let from = Math.max(inner.x, Math.ceil(panel.x + inset - .5));
+    let to = Math.min(inner.x + inner.w, Math.floor(panelRight - inset - .5) + 1);
+    // The square root may land a hair off the edge: settle the two end pixels with the same test as everything else.
+    while (from < to && !insidePanel(panel, { x: from + .5, y: cy })) from++;
+    while (from > inner.x && insidePanel(panel, { x: from - .5, y: cy })) from--;
+    while (to > from && !insidePanel(panel, { x: to - .5, y: cy })) to--;
+    while (to < inner.x + inner.w && insidePanel(panel, { x: to + .5, y: cy })) to++;
+    if (from >= to) from = to = inner.x;
+    if (open && open.from === from && open.to === to) continue;
+    close(y);
+    open = { y, from, to };
   }
+  close(inner.y + inner.h);
+  add(area.x, inner.y + inner.h, area.w, area.y + area.h - inner.y - inner.h);
+  return rects;
 }

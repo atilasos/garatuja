@@ -1,7 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  cornerZones, insidePanel, intersectRect, outsideBands, panelAt, panelRows, restoreOutside, snapPanel,
-} from '../../src/core/panels';
+import { insidePanel, intersectRect, outsideRects, panelAt, panelRows, snapPanel } from '../../src/core/panels';
 import { CANVAS_H, CANVAS_W, type PagePanel, type Rect, type StarterDef } from '../../src/core/types';
 
 const starters = Object.values(import.meta.glob<StarterDef>('../../src/starters/*.ts', { eager: true, import: 'default' }));
@@ -68,77 +66,61 @@ describe('comic panel geometry', () => {
 describe('confining a gesture to its panel', () => {
   const panel: PagePanel = { x: 10, y: 8, w: 30, h: 20, r: 6 };
 
-  it('splits what lies outside the panel into rectangles that do not overlap', () => {
-    const dirty = { x: 0, y: 0, w: 50, h: 40 };
-    const bands = outsideBands(dirty, panel);
-    expect(bands.reduce((sum, band) => sum + area(band), 0)).toBe(area(dirty) - area(panel));
-    for (const [index, band] of bands.entries()) {
-      expect(intersectRect(band, panel)).toBeUndefined();
-      for (const other of bands.slice(index + 1)) expect(intersectRect(band, other)).toBeUndefined();
+  /** Every pixel of `dirty`, marked 1 where `outsideRects` would put the snapshot back. */
+  function restored(dirty: Rect, shape: PagePanel) {
+    const marks = new Map<string, number>();
+    const rects = outsideRects(dirty, shape);
+    for (const rect of rects) {
+      expect([rect.x, rect.y, rect.w, rect.h].every(Number.isInteger)).toBe(true);
+      for (let y = rect.y; y < rect.y + rect.h; y++) {
+        for (let x = rect.x; x < rect.x + rect.w; x++) marks.set(`${x},${y}`, (marks.get(`${x},${y}`) ?? 0) + 1);
+      }
     }
-    expect(outsideBands({ x: 12, y: 10, w: 5, h: 5 }, panel)).toEqual([]);
-    expect(outsideBands({ x: 60, y: 0, w: 5, h: 5 }, panel)).toEqual([{ x: 60, y: 0, w: 5, h: 5 }]);
-  });
+    return { marks, rects };
+  }
 
-  it('visits only the corner squares a dirty area reaches', () => {
-    expect(cornerZones({ x: 0, y: 0, w: 50, h: 40 }, panel)).toEqual([
-      { x: 10, y: 8, w: 6, h: 6 }, { x: 34, y: 8, w: 6, h: 6 },
-      { x: 10, y: 22, w: 6, h: 6 }, { x: 34, y: 22, w: 6, h: 6 },
-    ]);
-    expect(cornerZones({ x: 18, y: 10, w: 10, h: 10 }, panel)).toEqual([]);
-    expect(cornerZones({ x: 0, y: 0, w: 50, h: 40 }, { ...panel, r: 0 })).toEqual([]);
-  });
-
-  it('puts back every pixel painted outside the panel and keeps the ones inside', () => {
-    const width = 50;
-    const height = 40;
-    const snapshot = new Uint8ClampedArray(width * height * 4).fill(255);
-    const painted = new Uint8ClampedArray(width * height * 4).fill(40);
-    // What the surface does: whole bands come straight from the snapshot, corners pixel by pixel.
-    const dirty = { x: 3, y: 2, w: 44, h: 36 };
-    const copy = (zone: Rect, from: Uint8ClampedArray, to: Uint8ClampedArray, toWidth: number, offset: { x: number; y: number }, fromWidth: number, origin: { x: number; y: number }) => {
-      for (let row = 0; row < zone.h; row++) {
-        for (let column = 0; column < zone.w; column++) {
-          const source = ((zone.y + row - origin.y) * fromWidth + zone.x + column - origin.x) * 4;
-          const target = ((zone.y + row - offset.y) * toWidth + zone.x + column - offset.x) * 4;
-          for (let channel = 0; channel < 4; channel++) to[target + channel] = from[source + channel];
+  it('puts back every pixel painted outside the panel, once, and none inside', () => {
+    for (const dirty of [{ x: 0, y: 0, w: 50, h: 40 }, { x: 3, y: 2, w: 44, h: 36 }, { x: 12, y: 0, w: 9, h: 12 }, { x: 36, y: 24, w: 14, h: 16 }]) {
+      const { marks } = restored(dirty, panel);
+      let kept = 0;
+      for (let y = dirty.y; y < dirty.y + dirty.h; y++) {
+        for (let x = dirty.x; x < dirty.x + dirty.w; x++) {
+          const inside = insidePanel(panel, { x: x + .5, y: y + .5 });
+          if (inside) kept++;
+          if ((marks.get(`${x},${y}`) ?? 0) !== (inside ? 0 : 1)) throw new Error(`pixel ${x},${y} of ${JSON.stringify(dirty)}`);
         }
       }
-    };
-    const page = { x: 0, y: 0 };
-    for (const band of outsideBands(dirty, panel)) copy(band, snapshot, painted, width, page, width, page);
-    for (const zone of cornerZones(dirty, panel)) {
-      const target = new Uint8ClampedArray(zone.w * zone.h * 4);
-      const source = new Uint8ClampedArray(zone.w * zone.h * 4);
-      copy(zone, painted, target, zone.w, zone, width, page);
-      copy(zone, snapshot, source, zone.w, zone, width, page);
-      restoreOutside(target, source, zone, panel);
-      copy(zone, target, painted, width, page, zone.w, zone);
+      expect(marks.size).toBe(area(dirty) - kept);
     }
-    let kept = 0;
-    for (let y = 0; y < height; y++) {
-      for (let x = 0; x < width; x++) {
-        const inDirty = x >= dirty.x && x < dirty.x + dirty.w && y >= dirty.y && y < dirty.y + dirty.h;
-        const inside = insidePanel(panel, { x: x + .5, y: y + .5 });
-        const expected = inside || !inDirty ? 40 : 255;
-        if (painted[(y * width + x) * 4] !== expected) throw new Error(`pixel ${x},${y}`);
-        if (inside) kept++;
-      }
-    }
-    // The rounded corners take a few pixels away from the 30 × 20 rectangle.
-    expect(kept).toBeGreaterThan(560);
-    expect(kept).toBeLessThan(600);
-    expect(painted[(8 * width + 10) * 4]).toBe(255);
-    expect(painted[(18 * width + 10) * 4]).toBe(40);
   });
 
-  it('restores whole rows above and below the panel and both ends of a row that crosses it', () => {
-    const zone = { x: 36, y: 6, w: 8, h: 4 };
-    const target = new Uint8ClampedArray(zone.w * zone.h * 4).fill(7);
-    restoreOutside(target, new Uint8ClampedArray(zone.w * zone.h * 4).fill(200), zone, { ...panel, r: 0 });
-    const row = (index: number) => Array.from({ length: zone.w }, (_, column) => target[(index * zone.w + column) * 4]);
-    expect(row(0)).toEqual(Array(8).fill(200));
-    expect(row(1)).toEqual(Array(8).fill(200));
-    expect(row(2)).toEqual([7, 7, 7, 7, 200, 200, 200, 200]);
+  it('costs nothing for a mark inside the panel and one rectangle for a mark outside it', () => {
+    expect(outsideRects({ x: 18, y: 10, w: 10, h: 10 }, panel)).toEqual([]);
+    expect(outsideRects({ x: 60, y: 0, w: 5, h: 5 }, panel)).toEqual([{ x: 60, y: 0, w: 5, h: 5 }]);
+    expect(outsideRects({ x: 0, y: 0, w: 0, h: 5 }, panel)).toEqual([]);
+    // Straight edges share rectangles: a square-cornered panel in the middle of a mark needs four.
+    expect(outsideRects({ x: 0, y: 0, w: 50, h: 40 }, { ...panel, r: 0 })).toEqual([
+      { x: 0, y: 0, w: 50, h: 8 }, { x: 0, y: 8, w: 10, h: 20 }, { x: 40, y: 8, w: 10, h: 20 }, { x: 0, y: 28, w: 50, h: 12 },
+    ]);
+  });
+
+  it('restores only the pixels outside a panel with very round corners, not its corner squares', () => {
+    // A whole-sheet panel with the largest radius a file may carry: the corner squares hold 1,44 million pixels.
+    const sheet = { x: 0, y: 0, w: CANVAS_W, h: CANVAS_H };
+    const round: PagePanel = { ...sheet, r: 600 };
+    const rects = outsideRects(sheet, round);
+    const pixels = rects.reduce((sum, rect) => sum + area(rect), 0);
+    let outside = 0;
+    for (let y = 0; y < CANVAS_H; y++) {
+      for (let x = 0; x < CANVAS_W; x++) if (!insidePanel(round, { x: x + .5, y: y + .5 })) outside++;
+    }
+    expect(pixels).toBe(outside);
+    expect(outside).toBeLessThan(310_000);
+    expect(rects.length).toBeLessThanOrEqual(2 * CANVAS_H);
+    for (const rect of rects) {
+      for (const [x, y] of [[rect.x, rect.y], [rect.x + rect.w - 1, rect.y], [rect.x, rect.y + rect.h - 1], [rect.x + rect.w - 1, rect.y + rect.h - 1]]) {
+        expect(insidePanel(round, { x: x + .5, y: y + .5 })).toBe(false);
+      }
+    }
   });
 });
