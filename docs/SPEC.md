@@ -135,9 +135,11 @@ inteira, o interruptor Em toda a folha fica junto dos tamanhos.
 ## 5. Páginas, livro e animação
 
 - Tira de páginas: adicionar, duplicar, apagar (com anular), reordenar por arrastar ou por botões.
-  Adicionar copia o papel, o desenho-guia e as vinhetas da página atual com um só toque.
-  **Organizar → Página com modelo** abre o seletor de cor do papel e de modelo do diálogo Novo, para o mesmo
-  trabalho ter uma capa lisa e páginas com disposições diferentes.
+  **Adicionar** abre o diálogo **Página nova**. A primeira escolha, grande e já focada, é **Igual a esta**: copia o
+  papel, o desenho-guia e as vinhetas da página atual (sem o desenho) e mostra a miniatura desse papel. Por baixo,
+  **Ou escolhe outro papel** traz o seletor de cor do papel e de modelo do diálogo Novo e o botão **Criar página**,
+  para o mesmo trabalho ter uma capa lisa e páginas com disposições diferentes. O seletor abre na última escolha
+  mas não rola até ela, para «Igual a esta» ficar à vista.
 - **Vinhetas.** Numa página de banda desenhada, Pintar, Linhas, Formas, Carimbo, Encher, Borracha, Texto e os
   pincéis de Magia ficam dentro da vinheta onde o gesto começa, incluindo os cantos arredondados. A
   pré-visualização mostra o mesmo corte. Na margem não há pré-visualização. O Texto muda de linha na moldura da

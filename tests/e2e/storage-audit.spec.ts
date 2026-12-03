@@ -2,6 +2,7 @@ import { readFile } from 'node:fs/promises';
 import { expect, test, type Download, type Page } from '@playwright/test';
 import { deserializeWorks } from '../../src/features/exchange/format';
 import { answerAdultChallenge, openAdultGate } from './teacher-access';
+import { addSamePage } from './add-page';
 
 const control = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 async function ready(page: Page) {
@@ -302,7 +303,7 @@ test('page selection stays busy until the last-page preference is stored', async
   const ink = () => page.evaluate(() => window.__garatuja!.app.surface.ctx.getImageData(800, 600, 1, 1).data[0]);
   await sheet.click();
   expect(await ink()).toBeLessThan(100);
-  await control(page, 'Adicionar página').click();
+  await addSamePage(page);
   await expect(control(page, 'Página 2')).toHaveAttribute('aria-pressed', 'true');
   await expect(control(page, 'Desfazer')).toHaveAttribute('aria-busy', 'false');
   await page.evaluate(() => {

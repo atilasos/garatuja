@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { expect, test, type Page } from '@playwright/test';
 import { deserializeWorks } from '../../src/features/exchange/format';
+import { addSamePage } from './add-page';
 
 const control = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 async function ready(page: Page) {
@@ -51,7 +52,7 @@ test('authored case survives reading, presentation, slides, thumbnails, print an
   await tap(page, .3, .6);
   await page.locator('.label-field').fill('Funchal');
   await control(page, 'Pronto').click();
-  await control(page, 'Adicionar página').click();
+  await addSamePage(page);
   await expect(control(page, 'Página 2')).toHaveAttribute('aria-pressed', 'true');
   await control(page, 'Página 1').click();
   await expect(control(page, 'Página 1')).toHaveAttribute('aria-pressed', 'true');

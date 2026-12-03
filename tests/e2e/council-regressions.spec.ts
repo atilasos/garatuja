@@ -1,5 +1,6 @@
 import { expect, test, type Page, type TestInfo } from '@playwright/test';
 import { answerAdultChallenge, openAdultGate } from './teacher-access';
+import { addSamePage } from './add-page';
 
 const control = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 async function ready(page: Page) {
@@ -163,7 +164,7 @@ for (const [paper, starter] of [['Noite', 'Liso'], ['Céu', 'Liso'], ['Branco', 
     await control(page, 'Amarelo').click();
     await control(page, 'Máximo').click();
     await tap(page, 400, 380);
-    await control(page, 'Adicionar página').click();
+    await addSamePage(page);
     await expect(control(page, 'Página 2')).toHaveAttribute('aria-pressed', 'true');
     const before = await page.locator('.sheet').screenshot();
     await control(page, 'Papel vegetal').click();
@@ -313,7 +314,7 @@ test('work details undo and redo in book order alongside page marks', async ({ p
     await expect(page.getByRole('dialog')).toHaveCount(0);
   };
   await details('A ponte');
-  await control(page, 'Adicionar página').click();
+  await addSamePage(page);
   await expect(control(page, 'Página 2')).toHaveAttribute('aria-pressed', 'true');
   await details('A ribeira', 'Lia', 'A turma');
   await control(page, 'Página 1').click();
@@ -517,7 +518,7 @@ test('using a work as a template restores its first illustration with the eraser
     app.setColor('#ff0000');
   });
   await tap(page, 800, 600);
-  await control(page, 'Adicionar página').click();
+  await addSamePage(page);
   await expect(control(page, 'Página 2')).toHaveAttribute('aria-pressed', 'true');
   const source = await page.evaluate(() => window.__garatuja!.app.store.get().project.id);
   await control(page, 'Abrir').click();

@@ -80,9 +80,9 @@ export function paperPicker() {
       return { color, starter: starters.get(chosen) };
     },
     /** Paint the thumbnails and bring the chosen template into view, once the picker is on screen. */
-    show() {
+    show(reveal = true) {
       paintThumbs();
-      modelControls.find(([, id]) => id === chosen)?.[0].scrollIntoView({ block: 'nearest' });
+      if (reveal) modelControls.find(([, id]) => id === chosen)?.[0].scrollIntoView({ block: 'nearest' });
     },
   };
 }

@@ -81,3 +81,8 @@ button.warning { background: #fff0ce; border-color: #bd8a36; color: #533810; }
   text-align: center; padding: 5px; border-radius: 50%; border: 2px solid var(--selected-edge);
   background: var(--selected); color: var(--ink);
 }
+
+.same-page { min-height: 0; padding: 10px 12px; font-size: 1.05rem; font-weight: 600; max-width: 360px; justify-self: start; }
+.same-page .model-thumb { box-shadow: 0 0 0 4px var(--selected-edge); }
+.same-page-note { font-size: .82rem; font-weight: 400; }
+.new-page-other { margin-top: 6px; }

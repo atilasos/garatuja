@@ -1,5 +1,6 @@
 import { fillDetails } from './work-details';
 import { expect, test, type Page } from '@playwright/test';
+import { addSamePage } from './add-page';
 
 const white = [255, 255, 255, 255];
 const black = [41, 42, 51, 255];
@@ -109,7 +110,7 @@ test('switches pages and work, keeping original paper and author text', async ({
   await page.getByRole('textbox', { name: 'O meu texto' }).fill('Fomos ao jardim.');
   await page.keyboard.press('Escape');
   await tap(page, 480, 400);
-  await choose(page, 'Adicionar página');
+  await addSamePage(page);
   await expect(page.getByRole('button', { name: 'Página 2' })).toHaveAttribute('aria-pressed', 'true');
   expect(await read(page, 480, 400)).toEqual(white);
   await choose(page, 'Página 1');

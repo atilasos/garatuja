@@ -1,5 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import type { LabelObject } from '../../src/core/types';
+import { addSamePage } from './add-page';
 
 async function ready(page: Page) {
   await page.goto('/');
@@ -437,7 +438,7 @@ test('labels move with the page: each page keeps its own, undo is per page', asy
   await ready(page);
   await choose(page, 'Legenda');
   await makeLabel(page, 'Balão de fala', [800, 500], 'primeira');
-  await choose(page, 'Adicionar página');
+  await addSamePage(page);
   await expect(page.getByRole('button', { name: 'Página 2' })).toHaveAttribute('aria-pressed', 'true');
   expect(await labelsOf(page)).toHaveLength(0);
   await expect(page.getByRole('button', { name: 'Desfazer' })).toBeDisabled();
@@ -456,7 +457,7 @@ test('an unfinished label is kept when the page changes', async ({ page }) => {
   await choose(page, 'Balão de fala');
   await tap(page, 800, 500);
   await page.keyboard.type('quase pronta');
-  await choose(page, 'Adicionar página');
+  await addSamePage(page);
   await expect(page.getByRole('button', { name: 'Página 2' })).toHaveAttribute('aria-pressed', 'true');
   await choose(page, 'Página 1');
   await expect(page.getByRole('button', { name: 'Página 1' })).toHaveAttribute('aria-pressed', 'true');
@@ -496,7 +497,7 @@ test('typed text is landed when the page changes or the tab is hidden', async ({
   await choose(page, 'Texto');
   await tap(page, 200, 300);
   await page.keyboard.type('Fica guardado');
-  await choose(page, 'Adicionar página');
+  await addSamePage(page);
   await expect(page.getByRole('button', { name: 'Página 2' })).toHaveAttribute('aria-pressed', 'true');
   await choose(page, 'Página 1');
   await expect(page.getByRole('button', { name: 'Página 1' })).toHaveAttribute('aria-pressed', 'true');

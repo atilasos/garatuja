@@ -1,5 +1,6 @@
 import { fillDetails } from './work-details';
 import { expect, test, type Page } from '@playwright/test';
+import { addSamePage } from './add-page';
 
 function button(page: Page, name: string) {
   return page.getByRole('button', { name, exact: true });
@@ -71,7 +72,7 @@ for (const width of [1366, 1024]) {
       'Quando o vento cresceu, vimos a luz do farol.',
       'O barco seguiu a luz e encontrou o caminho.'];
     for (const [index, text] of texts.entries()) {
-      if (index) await button(page, 'Adicionar página').click();
+      if (index) await addSamePage(page);
       await expect(button(page, `Página ${index + 1}`)).toHaveAttribute('aria-pressed', 'true');
       await button(page, 'O meu texto').click();
       await page.getByRole('textbox', { name: 'O meu texto' }).fill(text);

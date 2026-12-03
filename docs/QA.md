@@ -237,6 +237,12 @@ O codificador GIF fica num worker separado. As licenças carregam ao abrir Créd
 - `npm run check` → tipos, lint, 315 testes unitários em 18 ficheiros e build passaram — 2026-11-24
 - `E2E_PORT=4326 npx playwright test` → 424 testes passaram e 9 ficaram fora da execução normal, em 5,0 min — 2026-11-24
 
+## Adicionar com escolha de papel
+
+- Adicionar abre «Página nova» com «Igual a esta» focado e em primeiro lugar; «Organizar → Página com modelo» deixou de existir. Capturas a 1280×800 e 390×844: «Igual a esta» fica à vista sem rolar — 2026-12-03
+- `npm run typecheck && npm run lint && npm test` → 315 testes unitários passaram — 2026-12-03
+- `GARATUJA_TIME_SCALE=4 npx playwright test` → 424 testes passaram e 9 ficaram fora da execução normal, em 4,4 min — 2026-12-03
+
 ## Limitações observadas
 
 - Usei Chromium automatizado com ratos, teclados, toque e caneta simulados. A prova de autonomia de crianças, o toque num dispositivo físico e o tempo num Chromebook real continuam por verificar.

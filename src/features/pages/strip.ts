@@ -1,4 +1,3 @@
-import { png, viewport } from '../../core/canvas';
 import { t } from '../../core/i18n';
 import type { State } from '../../core/store';
 import type { PageRecord } from '../../core/types';
@@ -15,10 +14,6 @@ const pagesLabel = { pt: 'Páginas', en: 'Pages' };
 const controlsLabel = { pt: 'Organizar páginas', en: 'Arrange pages' };
 const addLabel = { pt: 'Adicionar página', en: 'Add page' };
 const full = { pt: 'Este trabalho já tem 60 páginas.', en: 'This work already has 60 pages.' };
-const added = {
-  pt: 'Página nova com o mesmo papel. Para outro papel, vai a Organizar e escolhe «Página com modelo».',
-  en: 'A new page with the same paper. For other paper, go to Arrange and choose “Page with template”.',
-};
 const confined = {
   pt: 'Agora cada desenho fica dentro da vinheta onde começa.',
   en: 'Now each drawing stays inside the panel where it starts.',
@@ -64,7 +59,6 @@ export function pageStrip(app: App) {
   let add: HTMLButtonElement;
   let organize: HTMLButtonElement;
   let duplicate: HTMLButtonElement;
-  let withModel: HTMLButtonElement;
   let panelToggle: HTMLButtonElement;
   let earlier: HTMLButtonElement;
   let later: HTMLButtonElement;
@@ -95,39 +89,23 @@ export function pageStrip(app: App) {
     app.run(() => app.documents.editPages(pages => movePage(pages, id, pages.findIndex(page => page.id === id) + offset)));
   }
 
-  function addPage(copy: boolean) {
+  function duplicateCurrent() {
     const { project, busy } = app.store.get();
     if (busy) return;
     if (project.pages.length >= maxPages) { app.notify(full); return; }
     const id = crypto.randomUUID();
-    if (copy) {
-      app.run(() => app.documents.editPages(pages => {
-        const index = pages.findIndex(page => page.id === app.store.get().pageId);
-        const result = [...pages];
-        result.splice(index + 1, 0, duplicatePage(pages[index], id));
-        return result;
-      }, id));
-      return;
-    }
-    app.run(async () => {
-      await app.documents.add((async () => {
-        const { paper, foreground, panels } = app.documents.page;
-        const page: PageRecord = { id, bitmap: paper, paper, foreground, labels: [], text: '', thumb: new Blob(),
-          ...(panels?.length ? { panels } : {}) };
-        const preview = viewport(240, 180, true);
-        await app.surface.compositePage(page, preview);
-        return { ...page, thumb: png(preview.canvas) };
-      })());
-      if (app.store.get().pageId === id) app.say(added);
-    });
+    app.run(() => app.documents.editPages(pages => {
+      const index = pages.findIndex(page => page.id === app.store.get().pageId);
+      const result = [...pages];
+      result.splice(index + 1, 0, duplicatePage(pages[index], id));
+      return result;
+    }, id));
   }
 
-  function chooseModel() {
+  function addPage() {
     const { project, busy } = app.store.get();
     if (busy) return;
     if (project.pages.length >= maxPages) { app.notify(full); return; }
-    arrangement.hidePopover();
-    organize.focus({ preventScroll: true });
     newPage(app);
   }
 
@@ -209,7 +187,7 @@ export function pageStrip(app: App) {
     if (language) {
       left = button({ pt: 'Para trás', en: 'Scroll back' }, pageIcons.left, () => scroll(-1));
       right = button({ pt: 'Para a frente', en: 'Scroll forward' }, pageIcons.right, () => scroll(1));
-      add = button({ pt: 'Adicionar', en: 'Add' }, icons.plus, () => addPage(false));
+      add = button({ pt: 'Adicionar', en: 'Add' }, icons.plus, addPage);
       add.setAttribute('aria-label', t(addLabel));
       organize = button({ pt: 'Organizar', en: 'Arrange' }, icons.level, () => {
         if (app.store.get().busy) return;
@@ -225,8 +203,7 @@ export function pageStrip(app: App) {
       });
       organize.setAttribute('aria-controls', arrangement.id);
       organize.setAttribute('aria-expanded', 'false');
-      duplicate = button({ pt: 'Duplicar página', en: 'Duplicate page' }, pageIcons.duplicate, () => addPage(true));
-      withModel = button({ pt: 'Página com modelo', en: 'Page with template' }, icons.new, chooseModel);
+      duplicate = button({ pt: 'Duplicar página', en: 'Duplicate page' }, pageIcons.duplicate, duplicateCurrent);
       panelToggle = button({ pt: 'Dentro da vinheta', en: 'Inside the panel' }, pageIcons.panel, togglePanels);
       earlier = button({ pt: 'Mover à esquerda', en: 'Move left' }, pageIcons.left, () => move(app.store.get().pageId, -1));
       later = button({ pt: 'Mover à direita', en: 'Move right' }, pageIcons.right, () => move(app.store.get().pageId, 1));
@@ -241,7 +218,7 @@ export function pageStrip(app: App) {
       });
       scroller.replaceChildren(left, strip, right);
       replaceControls(controls, [add, organize, onionToggle]);
-      replaceControls(actions, [duplicate, withModel, earlier, later, remove, nextToggle, panelToggle]);
+      replaceControls(actions, [duplicate, earlier, later, remove, nextToggle, panelToggle]);
       previousTag.textContent = t(previousGhost);
       nextTag.textContent = t(nextGhost);
     }
@@ -318,7 +295,6 @@ export function pageStrip(app: App) {
       const say = (message: typeof full) => app.say(message);
       unavailable(add, pages.length >= maxPages ? full : undefined, say);
       unavailable(duplicate, pages.length >= maxPages ? full : undefined, say);
-      unavailable(withModel, pages.length >= maxPages ? full : undefined, say);
       // Only a page made from a comic template has panels to stay inside.
       panelToggle.hidden = !pages[index]?.panels?.length;
       pressed(panelToggle, pages[index]?.panelClip !== false);
