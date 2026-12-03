@@ -31,6 +31,13 @@ describe('page collection', () => {
     expect(copy.labels[0].target).not.toBe(pages[0].labels[0].target);
   });
 
+  test('a duplicate keeps the comic panels and the choice to draw across them', () => {
+    const panels = [{ x: 48, y: 48, w: 1504, h: 1104, r: 18 }];
+    const copy = duplicatePage({ ...pages[0], panels, panelClip: false }, 'copy');
+    expect(copy.panels).toEqual(panels);
+    expect(copy.panelClip).toBe(false);
+  });
+
   test('protects the last page and restores a deleted page by its neighbors', () => {
     expect(removePage([pages[0]], 'a')).toEqual([pages[0]]);
     const remaining = removePage(pages, 'b');

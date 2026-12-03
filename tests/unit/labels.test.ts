@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
-  arrowGeometry, defaultTarget, distanceToSegment, ellipseTail, hitLabel, labelExtent, labelMargin, labelRenderer, layoutLabel, layoutPlain,
+  arrowGeometry, defaultTarget, distanceToSegment, ellipseTail, hasWidth, hitLabel, keptOnSheet, labelExtent, labelFits, labelMargin, labelRenderer, layoutLabel, layoutPlain,
   legibleInk, contrastWithWhite, movedLabel, nextBadge, onColor, shoutPoints, thoughtTrail, typeOf, typePatch, wrapText,
   type MeasureContext,
 } from '../../src/core/labels';
-import { CANVAS_H, CANVAS_W, type LabelObject } from '../../src/core/types';
+import { CANVAS_H, CANVAS_W, type LabelObject, type Point } from '../../src/core/types';
 import { canvasFont, fontDef, fontDefs } from '../../src/fonts/stacks';
 
 /** Every glyph is half a font-size wide, whatever the font: wrapping becomes predictable. */
@@ -91,6 +91,177 @@ describe('layout', () => {
     const extent = labelExtent(item, layoutLabel(item, ruler()));
     expect(extent.x + extent.w).toBeGreaterThan(900);
     expect(extent.y + extent.h).toBeGreaterThan(800);
+  });
+});
+
+describe('balloon width', () => {
+  const question = 'E se pedíssemos uma avaliação?';
+  const balloon = (patch: Partial<LabelObject> = {}) => label({ kind: 'balloon', shape: 'speech', text: question, ...patch });
+  const shapes = ['speech', 'thought', 'shout', 'box'] as const;
+  const sizes = [32, 44, 60, 80, 108];
+
+  it('keeps the narrow default and lets the text run 1,7 and 2,6 times further', () => {
+    // With the ruler every glyph is 20 px wide at size 40: 13, 22 and 33 characters to a line.
+    expect(layoutLabel(balloon(), ruler())).toMatchObject({ wrapWidth: 260, lines: ['E se', 'pedíssemos', 'uma', 'avaliação?'] });
+    expect(layoutLabel(balloon({ width: 'wide' }), ruler())).toMatchObject({ wrapWidth: 442, lines: ['E se pedíssemos uma', 'avaliação?'] });
+    expect(layoutLabel(balloon({ width: 'wider' }), ruler())).toMatchObject({ wrapWidth: 676, lines: [question] });
+    const narrow = layoutLabel(balloon(), ruler());
+    const wide = layoutLabel(balloon({ width: 'wide' }), ruler());
+    expect(wide.bounds.w).toBeGreaterThan(narrow.bounds.w * 1.5);
+    expect(wide.bounds.h).toBeLessThan(narrow.bounds.h * .7);
+  });
+
+  it('draws a label without the field exactly as before the choice existed', () => {
+    for (const shape of shapes) {
+      for (const size of sizes) {
+        const factor = { speech: 6.5, thought: 6.5, shout: 6, box: 13 }[shape];
+        const plain = layoutLabel(balloon({ shape, size }), ruler());
+        expect(plain.wrapWidth).toBe(Math.min(size * factor, CANVAS_W * .8));
+        expect(layoutLabel(balloon({ shape, size, width: undefined }), ruler())).toEqual(plain);
+      }
+    }
+  });
+
+  it('applies only to balloons and the narrator box', () => {
+    expect(shapes.every(hasWidth)).toBe(true);
+    expect(hasWidth('text') || hasWidth('callout')).toBe(false);
+    for (const kind of ['text', 'callout'] as const) {
+      const plain = label({ kind, text: question });
+      expect(layoutLabel({ ...plain, width: 'wider' }, ruler())).toEqual(layoutLabel(plain, ruler()));
+    }
+  });
+
+  it('wraps at these widths for every kind and letter size', () => {
+    const widths = (shape: typeof shapes[number], width?: LabelObject['width']) =>
+      sizes.map(size => layoutLabel(balloon({ shape, size, width }), ruler()).wrapWidth);
+    // The largest letters reach the edge of the sheet first: there the shape around the text sets the limit.
+    expect(widths('speech')).toEqual([208, 286, 390, 520, 702]);
+    expect(widths('speech', 'wide')).toEqual([354, 486, 663, 884, 1021]);
+    expect(widths('speech', 'wider')).toEqual([541, 744, 1014, 1050, 1021]);
+    expect(widths('thought')).toEqual([208, 286, 390, 520, 702]);
+    expect(widths('thought', 'wide')).toEqual([354, 486, 663, 884, 975]);
+    expect(widths('thought', 'wider')).toEqual([541, 744, 1014, 1016, 975]);
+    expect(widths('shout')).toEqual([192, 264, 360, 480, 648]);
+    expect(widths('shout', 'wide')).toEqual([326, 449, 612, 777, 749]);
+    expect(widths('shout', 'wider')).toEqual([499, 686, 800, 777, 749]);
+    expect(widths('box')).toEqual([416, 572, 780, 1040, 1280]);
+    expect(widths('box', 'wide')).toEqual([707, 972, 1280, 1280, 1280]);
+    expect(widths('box', 'wider')).toEqual([1082, 1280, 1280, 1280, 1280]);
+  });
+
+  it('never lets a wide balloon leave the sheet or wrap past 80 % of its width', () => {
+    const long = Array(40).fill('palavra').join(' ');
+    for (const shape of shapes) {
+      for (const size of sizes) {
+        for (const width of [undefined, 'wide', 'wider'] as const) {
+          const item = balloon({ shape, size, width, text: long });
+          const layout = layoutLabel(item, ruler());
+          expect(layout.wrapWidth).toBeLessThanOrEqual(CANVAS_W * .8);
+          expect(layout.bounds.w + 2 * labelMargin(layout)).toBeLessThanOrEqual(CANVAS_W);
+          expect(labelFits(layout) || layout.bounds.h > CANVAS_H - 2 * labelMargin(layout)).toBe(true);
+          const moved = movedLabel({ ...item, x: 5000, y: 0 }, layout, 0, 0);
+          expect(moved.x + layout.bounds.w).toBeLessThanOrEqual(CANVAS_W);
+          // Wider never means narrower than the default.
+          expect(layout.wrapWidth).toBeGreaterThanOrEqual(layoutLabel(balloon({ shape, size, text: long }), ruler()).wrapWidth);
+        }
+      }
+    }
+  });
+});
+
+describe('bringing an imported wide balloon onto the sheet', () => {
+  const shout = (patch: Partial<LabelObject> = {}) => label({
+    kind: 'balloon', shape: 'shout', width: 'wide', size: 80, target: undefined,
+    text: 'Socorro, venham\ndepressa que a\nponte vai cair\ne o rio está a\nsubir muito!', ...patch,
+  });
+  /** How far the points of the painted shout reach, tail included. */
+  const reach = (item: LabelObject) => {
+    const points = shoutPoints(layoutLabel(item, ruler()).bounds, item.target);
+    const xs = points.map(point => point.x);
+    const ys = points.map(point => point.y);
+    return { left: Math.min(...xs), right: Math.max(...xs), top: Math.min(...ys), bottom: Math.max(...ys) };
+  };
+
+  it('uses the painted outline, with spikes, stroke and tail, not only the box of the shape', () => {
+    // Where the editor leaves a five-line shout made at the foot of the sheet: its box fits, its spikes do not.
+    const made = shout({ x: 300, y: 0 });
+    const layout = layoutLabel(made, ruler());
+    const placed = { ...made, ...movedLabel({ ...made, y: CANVAS_H }, layout, 0, 0), target: { x: 400, y: 30 } };
+    expect(labelFits(layout)).toBe(true);
+    expect(reach(placed).bottom).toBeGreaterThan(CANVAS_H);
+    const kept = keptOnSheet(placed, ruler());
+    const stroke = layout.lineWidth / 2;
+    expect(reach(kept).bottom).toBeLessThanOrEqual(CANVAS_H - stroke);
+    expect(reach(kept).top).toBeGreaterThanOrEqual(stroke);
+    expect(kept.width).toBe('wide');
+    expect(kept.x).toBe(placed.x);
+    expect(placed.y - kept.y).toBeLessThan(40);
+    // The tail keeps its place relative to the balloon.
+    expect((kept.target?.y ?? 0) - kept.y).toBeCloseTo(30 - placed.y, 6);
+    // A balloon already on the sheet is returned as it is.
+    expect(keptOnSheet(kept, ruler())).toBe(kept);
+  });
+
+  it('counts the curved edges of a tail, which swing wider than its tip', () => {
+    /** The points the two edges of a speech tail pass through, sampled along the curves. */
+    const tailPoints = (item: LabelObject) => {
+      const { bounds } = layoutLabel(item, ruler());
+      const tail = ellipseTail({ x: bounds.x + bounds.w / 2, y: bounds.y + bounds.h / 2 }, bounds.w / 2, bounds.h / 2, item.target!, item.size * .95);
+      if (!tail) throw new Error('This balloon has no tail');
+      const curve = (from: Point, control: Point, to: Point) => Array.from({ length: 101 }, (_, i) => {
+        const t = i / 100;
+        return { x: (1 - t) ** 2 * from.x + 2 * t * (1 - t) * control.x + t * t * to.x, y: (1 - t) ** 2 * from.y + 2 * t * (1 - t) * control.y + t * t * to.y };
+      });
+      return [...curve(tail.p2, tail.c2, tail.tip), ...curve(tail.tip, tail.c1, tail.p1)];
+    };
+    // A wide balloon at the top right, its tail drawn all the way to the top-left corner of the sheet.
+    const made = label({ kind: 'balloon', shape: 'speech', width: 'wide', size: 60, text: 'Olá', x: 1350, y: 20, target: { x: 20, y: 20 } });
+    const placed = { ...made, ...movedLabel(made, layoutLabel(made, ruler()), 0, 0) };
+    const stroke = layoutLabel(placed, ruler()).lineWidth / 2;
+    expect(placed.target).toEqual({ x: 20, y: 20 });
+    // Tip and balloon are on the sheet, but an edge of the long tail bulges well above it.
+    expect(Math.min(...tailPoints(placed).map(point => point.y))).toBeLessThan(-30);
+    const kept = keptOnSheet(placed, ruler());
+    const points = tailPoints(kept);
+    expect(Math.min(...points.map(point => point.y))).toBeGreaterThanOrEqual(stroke);
+    expect(Math.min(...points.map(point => point.x))).toBeGreaterThanOrEqual(stroke);
+    expect(kept.width).toBe('wide');
+    // Balloon and tail moved together, and no further than the bulge required.
+    expect((kept.target?.y ?? 0) - kept.y).toBeCloseTo(20 - placed.y, 6);
+    expect(kept.y - placed.y).toBeLessThan(80);
+    expect(keptOnSheet(kept, ruler())).toBe(kept);
+  });
+
+  it('counts the little bubbles that trail from a thought', () => {
+    const made = label({ kind: 'balloon', shape: 'thought', width: 'wide', size: 108, text: 'Hum', x: 700, y: 400, target: { x: 30, y: 420 } });
+    const circles = (item: LabelObject) => {
+      const { bounds } = layoutLabel(item, ruler());
+      const bump = item.size * .3;
+      return thoughtTrail({ x: bounds.x + bounds.w / 2, y: bounds.y + bounds.h / 2 }, bounds.w / 2 - bump, bounds.h / 2 - bump, item.target!, item.size);
+    };
+    expect(circles(made).length).toBe(3);
+    expect(Math.min(...circles(made).map(circle => circle.x - circle.r))).toBeLessThan(30);
+    const kept = keptOnSheet({ ...made, x: made.x - 20, target: { x: 10, y: 420 } }, ruler());
+    const stroke = layoutLabel(kept, ruler()).lineWidth / 2;
+    expect(Math.min(...circles(kept).map(circle => circle.x - circle.r))).toBeGreaterThanOrEqual(stroke);
+  });
+
+  it('takes the width away from a balloon that fits nowhere on the sheet, before moving it', () => {
+    const huge = shout({ size: 108, width: 'wider', x: 900, y: 900, text: Array(30).fill('palavra').join(' ') });
+    expect(labelFits(layoutLabel(huge, ruler()))).toBe(false);
+    const kept = keptOnSheet(huge, ruler());
+    expect('width' in kept).toBe(false);
+    // Still taller than the sheet: it is centred on it, and inside it from left to right.
+    const { left, right, top, bottom } = reach(kept);
+    expect(left).toBeGreaterThanOrEqual(0);
+    expect(right).toBeLessThanOrEqual(CANVAS_W);
+    expect(top).toBeLessThan(0);
+    expect(bottom).toBeGreaterThan(CANVAS_H);
+    // One that fits keeps the width it was given, wherever the file put it.
+    const fine = keptOnSheet(shout({ x: 5000, y: -400, text: 'Socorro!' }), ruler());
+    expect(fine.width).toBe('wide');
+    expect(reach(fine).right).toBeLessThanOrEqual(CANVAS_W);
+    expect(reach(fine).top).toBeGreaterThanOrEqual(0);
   });
 });
 

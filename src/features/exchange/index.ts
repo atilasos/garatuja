@@ -6,6 +6,7 @@ import { icons } from '../../ui/icons';
 import { galleryActions, type GalleryContext } from '../gallery/actions';
 import { pageIcons } from '../pages/icons';
 import { download } from './download';
+import { measureContext } from '../../core/labels';
 import { deserializeWorks, maxFileBytes, serializeWorks } from './format';
 
 const importLabel = { pt: 'Importar .garatuja', en: 'Import .garatuja' };
@@ -40,7 +41,7 @@ function chooseArchive(app: App, gallery: GalleryContext) {
         if (!allowed()) throw new Error('Import closed');
         const image = await createImageBitmap(blob);
         image.close();
-      });
+      }, measureContext());
     } catch {
       if (allowed()) gallery.notice(invalid, true);
       return;

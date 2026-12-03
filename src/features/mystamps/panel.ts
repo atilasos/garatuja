@@ -18,7 +18,7 @@ const angleLabel = { pt: 'Rotação', en: 'Rotation' };
 const stampsLabel = { pt: 'Carimbos', en: 'Stamps' };
 const sizeNames: L10n[] = [
   { pt: 'Mínimo', en: 'Smallest' }, { pt: 'Pequeno', en: 'Small' }, { pt: 'Médio', en: 'Medium' },
-  { pt: 'Grande', en: 'Large' }, { pt: 'Máximo', en: 'Largest' },
+  { pt: 'Grande', en: 'Large' }, { pt: 'Máximo', en: 'Largest' }, { pt: 'Gigante', en: 'Giant' },
 ];
 
 function stampButton(stamp: StampDef, color: string, select: () => void, selected: boolean, highContrast: boolean) {

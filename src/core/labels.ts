@@ -64,6 +64,14 @@ export function typeOf(label: Pick<LabelObject, 'kind' | 'shape' | 'badge'>): La
   return variantOf(label);
 }
 
+/** Variants drawn as a shape around the text, whose width the child may choose. */
+export function hasWidth(variant: LabelVariant): boolean {
+  return variant === 'speech' || variant === 'thought' || variant === 'shout' || variant === 'box';
+}
+
+/** How much further than the default the text of a wide balloon runs before it wraps. */
+export const labelWidening = { wide: 1.7, wider: 2.6 } as const;
+
 /** Variants whose tail/arrow can be aimed at something. */
 export function hasTarget(variant: LabelVariant): boolean {
   return variant !== 'text' && variant !== 'box';
@@ -305,9 +313,20 @@ export interface LabelLayout {
 }
 
 
-function wrapLimit(variant: LabelVariant, size: number) {
+/** Shape around the text of a balloon: how many times larger than the text block, and the scallops of a thought. */
+function balloonShape(variant: LabelVariant, size: number) {
+  return { k: variant === 'shout' ? 1.85 : 1.4, bump: variant === 'thought' ? size * .3 : 0 };
+}
+
+function wrapLimit(variant: LabelVariant, size: number, lineHeight: number, width?: LabelObject['width']) {
   const factor = { text: 20, callout: 10, box: 13, speech: 6.5, thought: 6.5, shout: 6 }[variant];
-  return Math.min(size * factor, CANVAS_W * .8);
+  const limit = Math.min(size * factor, CANVAS_W * .8);
+  if (!width || !hasWidth(variant)) return limit;
+  // A wider balloon still has to fit on the sheet with its outline: leave room for the shape around the text.
+  const sheet = CANVAS_W - 2 * Math.ceil(Math.max(lineWidthFor(size) * 1.5, lineHeight * .12));
+  const { k, bump } = balloonShape(variant, size);
+  const room = variant === 'box' ? sheet - size * 1.2 : (sheet - 2 * bump) / k - size * .9;
+  return Math.max(limit, Math.min(Math.round(size * factor * labelWidening[width]), CANVAS_W * .8, Math.floor(room)));
 }
 
 export function lineWidthFor(size: number) {
@@ -342,7 +361,7 @@ export function layoutLabel(label: LabelObject, ctx: MeasureContext): LabelLayou
   const measure: Measure = text => ctx.measureText(text).width;
   const badgeRadius = label.badge ? s * .72 : 0;
   const badgeSpace = badgeRadius ? badgeRadius * 2 + s * .35 : 0;
-  const wrapWidth = Math.min(CANVAS_W, Math.max(s * 2, wrapLimit(variant, s) - badgeSpace,
+  const wrapWidth = Math.min(CANVAS_W, Math.max(s * 2, wrapLimit(variant, s, lineHeight, label.width) - badgeSpace,
     Math.ceil(longestWordWidth(label.text, measure))));
   const lines = wrapText(label.text, wrapWidth, measure);
   const widest = Math.max(0, ...lines.map(measure));
@@ -369,8 +388,7 @@ export function layoutLabel(label: LabelObject, ctx: MeasureContext): LabelLayou
       radius: variant === 'box' ? s * .12 : Math.min(h / 2, s * .5),
     };
   }
-  const k = variant === 'shout' ? 1.85 : 1.4;
-  const bump = variant === 'thought' ? s * .3 : 0;
+  const { k, bump } = balloonShape(variant, s);
   const w = (textW + s * .9) * k + 2 * bump;
   const h = (textH + s * .6) * k + 2 * bump;
   return {
@@ -429,6 +447,77 @@ Pick<LabelObject, 'x' | 'y' | 'target'> {
   const y = clamp(label.y + dy, margin, Math.max(margin, CANVAS_H - layout.bounds.h - margin));
   const target = label.target && clampToPage({ x: label.target.x + x - label.x, y: label.target.y + y - label.y }, margin);
   return target ? { x, y, target } : { x, y };
+}
+
+/** The box of a quadratic curve: its ends, and where it turns back along each axis. */
+function curveBox(from: Point, control: Point, to: Point): Rect {
+  const turn = (a: number, c: number, b: number) => {
+    const t = (a - c) / (a - 2 * c + b);
+    return t > 0 && t < 1 ? [(1 - t) * (1 - t) * a + 2 * t * (1 - t) * c + t * t * b] : [];
+  };
+  const xs = [from.x, to.x, ...turn(from.x, control.x, to.x)];
+  const ys = [from.y, to.y, ...turn(from.y, control.y, to.y)];
+  const x = Math.min(...xs);
+  const y = Math.min(...ys);
+  return { x, y, w: Math.max(...xs) - x, h: Math.max(...ys) - y };
+}
+
+/**
+ * What a label really paints: its shape with the stroke, the spikes of a shout (which reach 4 %
+ * past the box of the shape) and its tail. The two edges of a speech tail are curves that swing
+ * wider than its tip, and a thought trails bubbles. `labelExtent` is roomier, for repainting.
+ */
+function paintedOutline(label: LabelObject, layout: LabelLayout): Rect {
+  const { bounds, lineWidth, variant } = layout;
+  const reach = variant === 'shout' ? .04 : 0;
+  const stroke = lineWidth / 2 + 1;
+  const gx = bounds.w / 2 * reach + stroke;
+  const gy = bounds.h / 2 * reach + stroke;
+  let outline = { x: bounds.x - gx, y: bounds.y - gy, w: bounds.w + 2 * gx, h: bounds.h + 2 * gy };
+  const target = label.target;
+  if (!target || !hasTarget(variant)) return outline;
+  const c = centerOf(bounds);
+  const parts: Rect[] = [{ x: target.x, y: target.y, w: 0, h: 0 }];
+  if (variant === 'speech') {
+    const tail = ellipseTail(c, bounds.w / 2, bounds.h / 2, target, label.size * .95);
+    if (tail) parts.push(curveBox(tail.p2, tail.c2, tail.tip), curveBox(tail.tip, tail.c1, tail.p1));
+  } else if (variant === 'thought') {
+    const { bump } = balloonShape(variant, label.size);
+    for (const { x, y, r } of thoughtTrail(c, bounds.w / 2 - bump, bounds.h / 2 - bump, target, label.size)) {
+      parts.push({ x: x - r, y: y - r, w: 2 * r, h: 2 * r });
+    }
+  }
+  // A sharp tip is drawn a little past its point: a whole stroke width of room there.
+  for (const part of parts) {
+    outline = unionRects(outline, { x: part.x - lineWidth, y: part.y - lineWidth, w: part.w + 2 * lineWidth, h: part.h + 2 * lineWidth });
+  }
+  return outline;
+}
+
+/**
+ * An imported balloon that carries a width, made safe for the sheet. One the editor would refuse
+ * because it fits nowhere on the sheet goes back to the narrow default. Then it is moved just
+ * enough for its painted outline (shape, spikes, stroke and tail) to lie on the sheet; the tail
+ * travels with it.
+ */
+export function keptOnSheet(label: LabelObject, ctx: MeasureContext): LabelObject {
+  let item = label;
+  let layout = layoutLabel(item, ctx);
+  if (item.width && !labelFits(layout)) {
+    item = { ...item };
+    delete item.width;
+    layout = layoutLabel(item, ctx);
+  }
+  const outline = paintedOutline(item, layout);
+  // Along one axis: back inside when it sticks out, by whole pixels so that it stays put when the
+  // file is read again; centred when it is longer than the sheet.
+  const shift = (start: number, size: number, sheet: number) =>
+    size > sheet ? Math.round((sheet - size) / 2 - start) : start < 0 ? Math.ceil(-start) : Math.min(0, Math.floor(sheet - start - size));
+  const dx = shift(outline.x, outline.w, CANVAS_W);
+  const dy = shift(outline.y, outline.h, CANVAS_H);
+  if (!dx && !dy) return item;
+  return { ...item, x: item.x + dx, y: item.y + dy,
+    ...(item.target ? { target: { x: item.target.x + dx, y: item.target.y + dy } } : {}) };
 }
 
 /* ------------------------------------------------------------------ */

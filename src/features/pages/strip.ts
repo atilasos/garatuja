@@ -7,6 +7,7 @@ import { art, button, h, pressed, replaceControls, roving, unavailable } from '.
 import { icons } from '../../ui/icons';
 import { scrollCue } from '../../ui/scroll-cue';
 import { pageIcons } from './icons';
+import { newPage } from './new-page';
 import { duplicatePage, maxPages, movePage, removePage, restorePage } from './operations';
 import './strip.css';
 
@@ -14,6 +15,18 @@ const pagesLabel = { pt: 'Páginas', en: 'Pages' };
 const controlsLabel = { pt: 'Organizar páginas', en: 'Arrange pages' };
 const addLabel = { pt: 'Adicionar página', en: 'Add page' };
 const full = { pt: 'Este trabalho já tem 60 páginas.', en: 'This work already has 60 pages.' };
+const added = {
+  pt: 'Página nova com o mesmo papel. Para outro papel, vai a Organizar e escolhe «Página com modelo».',
+  en: 'A new page with the same paper. For other paper, go to Arrange and choose “Page with template”.',
+};
+const confined = {
+  pt: 'Agora cada desenho fica dentro da vinheta onde começa.',
+  en: 'Now each drawing stays inside the panel where it starts.',
+};
+const free = {
+  pt: 'Agora podes desenhar por cima das vinhetas e nas margens.',
+  en: 'Now you can draw across the panels and on the margins.',
+};
 const previousGhost = { pt: 'Página anterior', en: 'Previous page' };
 const nextGhost = { pt: 'Página seguinte · · ·', en: 'Next page · · ·' };
 
@@ -51,6 +64,8 @@ export function pageStrip(app: App) {
   let add: HTMLButtonElement;
   let organize: HTMLButtonElement;
   let duplicate: HTMLButtonElement;
+  let withModel: HTMLButtonElement;
+  let panelToggle: HTMLButtonElement;
   let earlier: HTMLButtonElement;
   let later: HTMLButtonElement;
   let remove: HTMLButtonElement;
@@ -94,13 +109,33 @@ export function pageStrip(app: App) {
       }, id));
       return;
     }
-    app.run(() => app.documents.add((async () => {
-      const { paper, foreground } = app.documents.page;
-      const page: PageRecord = { id, bitmap: paper, paper, foreground, labels: [], text: '', thumb: new Blob() };
-      const preview = viewport(240, 180, true);
-      await app.surface.compositePage(page, preview);
-      return { ...page, thumb: png(preview.canvas) };
-    })()));
+    app.run(async () => {
+      await app.documents.add((async () => {
+        const { paper, foreground, panels } = app.documents.page;
+        const page: PageRecord = { id, bitmap: paper, paper, foreground, labels: [], text: '', thumb: new Blob(),
+          ...(panels?.length ? { panels } : {}) };
+        const preview = viewport(240, 180, true);
+        await app.surface.compositePage(page, preview);
+        return { ...page, thumb: png(preview.canvas) };
+      })());
+      if (app.store.get().pageId === id) app.say(added);
+    });
+  }
+
+  function chooseModel() {
+    const { project, busy } = app.store.get();
+    if (busy) return;
+    if (project.pages.length >= maxPages) { app.notify(full); return; }
+    arrangement.hidePopover();
+    organize.focus({ preventScroll: true });
+    newPage(app);
+  }
+
+  function togglePanels() {
+    if (app.store.get().busy) return;
+    const on = app.documents.page.panelClip === false;
+    app.documents.confineToPanels(on);
+    if ((app.documents.page.panelClip !== false) === on) app.say(on ? confined : free);
   }
 
   function deletePage() {
@@ -191,6 +226,8 @@ export function pageStrip(app: App) {
       organize.setAttribute('aria-controls', arrangement.id);
       organize.setAttribute('aria-expanded', 'false');
       duplicate = button({ pt: 'Duplicar página', en: 'Duplicate page' }, pageIcons.duplicate, () => addPage(true));
+      withModel = button({ pt: 'Página com modelo', en: 'Page with template' }, icons.new, chooseModel);
+      panelToggle = button({ pt: 'Dentro da vinheta', en: 'Inside the panel' }, pageIcons.panel, togglePanels);
       earlier = button({ pt: 'Mover à esquerda', en: 'Move left' }, pageIcons.left, () => move(app.store.get().pageId, -1));
       later = button({ pt: 'Mover à direita', en: 'Move right' }, pageIcons.right, () => move(app.store.get().pageId, 1));
       remove = button({ pt: 'Apagar página', en: 'Delete page' }, pageIcons.remove, deletePage);
@@ -204,7 +241,7 @@ export function pageStrip(app: App) {
       });
       scroller.replaceChildren(left, strip, right);
       replaceControls(controls, [add, organize, onionToggle]);
-      replaceControls(actions, [duplicate, earlier, later, remove, nextToggle]);
+      replaceControls(actions, [duplicate, withModel, earlier, later, remove, nextToggle, panelToggle]);
       previousTag.textContent = t(previousGhost);
       nextTag.textContent = t(nextGhost);
     }
@@ -281,6 +318,10 @@ export function pageStrip(app: App) {
       const say = (message: typeof full) => app.say(message);
       unavailable(add, pages.length >= maxPages ? full : undefined, say);
       unavailable(duplicate, pages.length >= maxPages ? full : undefined, say);
+      unavailable(withModel, pages.length >= maxPages ? full : undefined, say);
+      // Only a page made from a comic template has panels to stay inside.
+      panelToggle.hidden = !pages[index]?.panels?.length;
+      pressed(panelToggle, pages[index]?.panelClip !== false);
       unavailable(earlier, index < 1 ? { pt: 'Esta já é a primeira página.', en: 'This is already the first page.' } : undefined, say);
       unavailable(later, index >= pages.length - 1 ? { pt: 'Esta já é a última página.', en: 'This is already the last page.' } : undefined, say);
       unavailable(remove, pages.length < 2 ? { pt: 'O trabalho precisa de uma página.', en: 'The work needs one page.' } : undefined, say);

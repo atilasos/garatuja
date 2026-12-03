@@ -177,6 +177,66 @@ O codificador GIF fica num worker separado. As licenças carregam ao abrir Créd
 - Três execuções consecutivas de `npm run e2e` → 400 testes passaram e 9 ficaram fora da execução normal em cada uma. As três execuções duraram 4,4 min, 4,6 min e 4,6 min — 2026-11-23
 - Regeneração das capturas → 163 testes passaram em 2,3 min. Foram revistas as 25 imagens alteradas ou novas, incluindo a [legenda selecionada](screens/final-legenda-selecionada-1024x768.png), o [teclado no telemóvel](screens/final-teclado-em-baixo-390x844.png) e a [pré-visualização de impressão](screens/final-impressao-1366x768.png) — 2026-11-23
 
+## Sexta ronda: banda desenhada
+
+- Vinhetas → num modelo de 2 vinhetas, um traço da esquerda para a direita pintou só a primeira. Encher, Carimbo, Formas, Linhas, Borracha, Texto e o pincel Arco-íris deixaram 0 píxeis fora da vinheta onde começaram. Um toque na margem não pintou e o Pingo explicou porquê. Legenda, Mover e Espelho continuaram a atuar na folha inteira — 2026-11-24
+- Dentro da vinheta → desliguei a regra em Organizar, pintei por cima das duas vinhetas e da margem, recarreguei e a escolha manteve-se. Duplicar página conservou-a e Adicionar voltou a ligá-la na página nova. Liguei-a de novo pelo teclado — 2026-11-24
+- Página com modelo → a partir de uma capa lisa, acrescentei páginas com 1 em cima e 2 em baixo em papel Céu, 3 tiras, 2 em cima e 1 em baixo e 1 vinheta. Depois de recarregar, as seis páginas tinham 0, 3, 3, 3, 3 e 1 vinhetas — 2026-11-24
+- Ficheiro e modelo → o `.garatuja` exportado manteve a versão 2 e levou `panels` e `panelClip`. A importação repôs ambos. Usar como modelo manteve as vinhetas e a borracha repôs o desenho de origem — 2026-11-24
+- Carimbos → Pessoas de corpo inteiro tem 20 figuras. O tamanho Gigante pousou um carimbo de 640 px, cortado pela moldura. A 1366 × 768 e 1024 × 768 os seis tamanhos ocupam duas filas e a grelha mantém três e duas filas completas. Em retrato ocupam uma fila com alvos de 48 px ou mais — 2026-11-24
+- `npm run check` → tipos, lint, 301 testes unitários em 18 ficheiros e build passaram — 2026-11-24
+- `E2E_PORT=4319 npx playwright test` → 411 testes passaram e 9 ficaram fora da execução normal, em 4,5 min — 2026-11-24
+
+### Revisão independente e balões largos
+
+- Texto na vinheta → em 3 tiras, cinco linhas no tamanho predefinido ficaram no campo com o aviso «Não cabe na vinheta». Em Mínimo, as cinco linhas ficaram pintadas dentro da tira. Um texto começado junto ao fundo de uma vinheta subiu para caber. Antes da correção, Pousar pintava e a moldura cortava as últimas linhas — 2026-11-24
+- Rascunho de texto → comecei em Mínimo no fundo da primeira tira, mudei para Máximo, cancelei e desfiz. O texto voltou à primeira tira. Antes da correção ia para a segunda — 2026-11-24
+- Esborratar → o mesmo percurso, a sair da vinheta e a voltar, deu o mesmo desenho com as amostras num só evento e em eventos separados. Antes da correção os dois desenhos eram diferentes — 2026-11-24
+- Margem → com Carimbo e com Pintar, a pré-visualização desapareceu entre duas tiras, com rato e com o teclado. Antes da correção o carimbo mostrava 13 474 píxeis de pré-visualização — 2026-11-24
+- Importação → uma vinheta de 0,2 px, que o arredondamento reduzia a nada, passou a ser recusada, tal como as de menos de 48 px de lado — 2026-11-24
+- Recorte → numa vinheta de 1600 × 1200 com raio 600, repor o exterior de uma folha inteira demorou 2,3 ms numa só cópia de 309 mil píxeis. O método anterior lia e reescrevia 1,44 milhões de píxeis em 5,3 ms — 2026-11-24
+- Largura do balão → «E se pedíssemos uma avaliação?» ocupou quatro linhas em Estreito, duas em Largo e uma em Muito largo. A escolha aplicou-se ao balão novo, ao selecionado e ao que estava a ser escrito, entrou em Desfazer e Refazer, e manteve-se depois de recarregar, de duplicar a página e num `.garatuja` de versão 2 — 2026-11-24
+- `npm run check` → tipos, lint, 307 testes unitários em 18 ficheiros e build passaram — 2026-11-24
+- `E2E_PORT=4321 npx playwright test` → 416 testes passaram e 9 ficaram fora da execução normal, em 4,6 min — 2026-11-24
+
+### Segunda revisão independente
+
+- Cantos arredondados → numa vinheta importada de 600 × 600 com raio 300, `MMMMMMMM` junto ao topo ficou no campo com o aviso «O canto da vinheta corta o texto». Ao centro pousou com a mesma tinta que na vinheta de raio zero. Antes da correção o campo fechava e a moldura cortava as letras — 2026-11-24
+- Painel da Legenda → depois de aplicar Largo e desfazer, Estreito voltou a ficar ativo e Largo pôde ser escolhido de novo. O mesmo com o tamanho e o tipo. Antes da correção o painel continuava em Largo — 2026-11-24
+- Balão largo importado → um balão de tamanho 60 em x 1000 com `width: "wider"` acabava em x 2420 com a régua dos testes. A importação repô-lo dentro da folha, com a cauda. Os balões sem `width` ficaram onde estavam — 2026-11-24
+- Rascunho sem vinheta → um rascunho com o bloco entre duas vinhetas pousou inteiro dentro da mais próxima. Antes pintava na margem. A importação passou a recusar um `anchor` num canto cortado ou na margem de uma página com o recorte ligado — 2026-11-24
+- `npm run check` → tipos, lint, 309 testes unitários em 18 ficheiros e build passaram — 2026-11-24
+- `E2E_PORT=4322 npx playwright test` → 419 testes passaram e 9 ficaram fora da execução normal, em 4,8 min — 2026-11-24
+
+### Terceira revisão independente
+
+- Raio das vinhetas → uma vinheta importada com raio 300 abriu com raio 48 e `MMMMMMMM` junto ao topo pousou com a mesma tinta que na vinheta de raio zero. O mesmo limite aplica-se às páginas guardadas e às vinhetas dos modelos — 2026-11-24
+- Tinta fora da linha → um «j» em Letra manuscrita de 116 px, começado junto à moldura, ao fundo e à direita da vinheta, pousou com os mesmos 2436 píxeis que a meio. Antes, a cauda pintava 21 linhas abaixo da vinheta e Desfazer deixava 450 píxeis na folha, porque essa tinta ficava fora da área registada — 2026-11-24
+- Escolhas da Legenda → escolhi Narrador, Muito largo, Grande, Letra manuscrita e Azul, selecionei um balão antigo estreito e larguei-o. O painel voltou às minhas escolhas e a legenda seguinte recebeu-as. Antes ficava com as do balão antigo — 2026-11-24
+- Balão largo importado → um Grito largo de cinco linhas deixado pelo editor junto ao pé da folha tinha as pontas abaixo dela. Ao importar subiu menos de 40 px e ficou inteiro, com a cauda. Um balão com `width` que não cabe em nenhuma posição voltou a estreito — 2026-11-24
+- `npm run check` → tipos, lint, 313 testes unitários em 18 ficheiros e build passaram — 2026-11-24
+- `E2E_PORT=4323 npx playwright test` → 420 testes passaram e 9 ficaram fora da execução normal, em 4,8 min — 2026-11-24
+
+### Quarta revisão independente
+
+- Escolhas da Legenda → com Narrador, Muito largo, Grande, Letra manuscrita e Azul escolhidos, abri um balão de fala antigo com Escrever e toquei numa zona livre. A legenda seguinte abriu como Narrador com as cinco escolhas. Antes abria como balão de fala. Repeti depois de Pronto, de um toque fora, de mudar de ferramenta e de apagar uma legenda — 2026-11-24
+- Cauda comprida → um balão de fala Largo criado ao arrastar de (20, 20) para (1450, 80) tem a curva da cauda acima da folha no editor. Depois de guardar e importar o `.garatuja`, o balão e a cauda desceram juntos e as duas primeiras linhas da folha ficaram sem tinta. Antes da correção ficavam 734 píxeis de cauda cortada — 2026-11-24
+- `npm run check` → tipos, lint, 315 testes unitários em 18 ficheiros e build passaram — 2026-11-24
+- `E2E_PORT=4324 npx playwright test` → 422 testes passaram e 9 ficaram fora da execução normal, em 4,9 min — 2026-11-24
+
+### Quinta revisão independente
+
+- Retomar a escrita → com Narrador e Muito largo escolhidos, abri um balão de fala estreito com Escrever e acrescentei texto. Desfazer fechou a escrita e o painel voltou a Narrador e Muito largo. Refazer reabriu-a e o painel mostrou Balão de fala e Estreito; mudar para Narrador e Largo e tocar em Pronto alterou a legenda. Antes da correção o painel ficava nas escolhas da legenda seguinte e o toque em Narrador não fazia nada. O mesmo com uma escrita cancelada e com uma legenda nova — 2026-11-24
+- `npm run check` → tipos, lint, 315 testes unitários em 18 ficheiros e build passaram — 2026-11-24
+- `E2E_PORT=4325 npx playwright test` → 423 testes passaram e 9 ficaram fora da execução normal, em 4,9 min — 2026-11-24
+
+### Sexta revisão independente
+
+- Painel da Legenda → com Narrador e Muito largo escolhidos, selecionei um balão estreito e logo a seguir uma legenda Só texto, e converti-a em Pensamento: recebeu Muito largo. Antes recebia Estreito, a largura do balão que estivera selecionado. Selecionar a legenda diretamente deu o mesmo resultado — 2026-11-24
+- Tabela de transições → um teste percorre 29 verificações do painel e 14 das legendas: selecionar A depois B e B depois A, converter sem caixa para com caixa, entre caixas e para sem caixa, desfazer e refazer uma conversão, escrever, desfazer e refazer a escrita, e largar por toque fora, Pronto, toque que abre a legenda seguinte, outra ferramenta, outra página e Apagar — 2026-11-24
+- `npm run check` → tipos, lint, 315 testes unitários em 18 ficheiros e build passaram — 2026-11-24
+- `E2E_PORT=4326 npx playwright test` → 424 testes passaram e 9 ficaram fora da execução normal, em 5,0 min — 2026-11-24
+
 ## Limitações observadas
 
 - Usei Chromium automatizado com ratos, teclados, toque e caneta simulados. A prova de autonomia de crianças, o toque num dispositivo físico e o tempo num Chromebook real continuam por verificar.
@@ -184,4 +244,6 @@ O codificador GIF fica num worker separado. As licenças carregam ao abrir Créd
 - A impressão foi verificada em PDF A4, incluindo a orientação dos dois formatos. A saída numa impressora física depende do dispositivo.
 - Os títulos longos podem aparecer abreviados no cartão. O diálogo e o nome acessível mostram o título integral. As faixas de retrato deslocam-se na horizontal e os telemóveis mais baixos podem exigir deslocamento vertical.
 - Os modelos antigos guardam o papel e as guias como imagens. As linhas novas dos modelos aplicam-se às páginas criadas com esses modelos.
+- As páginas de banda desenhada guardadas antes da sexta ronda não têm vinhetas registadas. Continuam a abrir e a pintar sem recorte, e não mostram Dentro da vinheta.
+- Não há carimbo de criança de corpo inteiro no Noto Emoji. As figuras de corpo inteiro são pessoas, mulheres e homens.
 - O limite de cada ficheiro `.garatuja` é 160 MiB. A exportação do professor fornece vários ficheiros acima desse valor. A galeria aceita a versão atual e trabalhos individuais v1. O formato JSON antigo da exportação do professor não é importável.

@@ -1,4 +1,6 @@
-import { CANVAS_H, CANVAS_W, type LabelObject, type PageRecord, type ProjectRecord } from '../../core/types';
+import { keptOnSheet, type MeasureContext } from '../../core/labels';
+import { maxPanels, minPanelSide, panelAt, snapPanel } from '../../core/panels';
+import { CANVAS_H, CANVAS_W, type LabelObject, type PagePanel, type PageRecord, type ProjectRecord } from '../../core/types';
 import { maxPages } from '../pages/operations';
 
 export const maxFileBytes = 160 * 1024 * 1024;
@@ -43,8 +45,10 @@ export async function serializeWorks(projects: readonly ProjectRecord[], limit =
   for (const { title, author, audience, fps, comments, pages } of projects) {
     if (!pages.length || pages.length > maxPages) throw new Error('Unsupported page count');
     const records = [];
-    for (const { text, labels, bitmap, paper, foreground, thumb, writingDraft } of pages) {
-      records.push({ text, labels, writingDraft, bitmap: await asset(bitmap), paper: await asset(paper),
+    for (const { text, labels, bitmap, paper, foreground, thumb, writingDraft, panels, panelClip } of pages) {
+      // Optional fields are left out when unset: an older Garatuja ignores the ones it does not know.
+      records.push({ text, labels, writingDraft, panels: panels?.length ? panels : undefined,
+        panelClip: panelClip === false ? false : undefined, bitmap: await asset(bitmap), paper: await asset(paper),
         foreground: foreground && await asset(foreground), thumb: await asset(thumb) });
     }
     works.push({ title, author, audience, fps, comments, pages: records });
@@ -128,21 +132,47 @@ function parseWritingDraft(value: unknown) {
   const draft = record(value);
   const size = finite(draft.size);
   requireValue(size > 0 && size <= 300);
-  return { x: finite(draft.x), y: finite(draft.y), size, text: str(draft.text), font: str(draft.font), color: str(draft.color) };
+  const point = (value: unknown) => {
+    const { x, y } = record(value);
+    return { x: finite(x), y: finite(y) };
+  };
+  const anchor = draft.anchor === undefined ? undefined : point(draft.anchor);
+  requireValue(!anchor || anchor.x >= 0 && anchor.y >= 0 && anchor.x <= CANVAS_W && anchor.y <= CANVAS_H);
+  return { ...point(draft), size, text: str(draft.text), font: str(draft.font), color: str(draft.color), ...(anchor ? { anchor } : {}) };
 }
 
-function label(value: unknown): LabelObject {
+function parsePanels(value: unknown): PagePanel[] {
+  const panels = array(value);
+  requireValue(panels.length > 0 && panels.length <= maxPanels);
+  return panels.map(item => {
+    const data = record(item);
+    const [x, y, w, h, r] = [data.x, data.y, data.w, data.h, data.r].map(finite);
+    requireValue(w > 0 && h > 0 && x >= 0 && y >= 0 && x + w <= CANVAS_W && y + h <= CANVAS_H);
+    requireValue(r >= 0);
+    // Judge the panel as the surface will use it: on whole pixels, with corners no rounder than
+    // the app draws, and large enough to draw in. A larger radius is reduced, not refused.
+    const panel = snapPanel({ x, y, w, h, r });
+    requireValue(panel.w >= minPanelSide && panel.h >= minPanelSide);
+    return panel;
+  });
+}
+
+function label(value: unknown, measure?: MeasureContext): LabelObject {
   const data = record(value);
-  const { kind, shape } = data;
+  const { kind, shape, width } = data;
   requireValue(kind === 'text' || kind === 'balloon' || kind === 'callout');
+  requireValue(width === undefined || width === 'wide' || width === 'wider');
   requireValue(shape === undefined || shape === 'speech' || shape === 'thought' || shape === 'shout' || shape === 'box');
   const location = (point: Record<string, unknown>) => ({ x: finite(point.x), y: finite(point.y) });
   const size = finite(data.size);
   requireValue(size > 0);
-  return { id: crypto.randomUUID(), kind, ...location(data), size, text: str(data.text),
+  const parsed: LabelObject = { id: crypto.randomUUID(), kind, ...location(data), size, text: str(data.text),
     font: str(data.font), color: str(data.color), shape,
     target: data.target === undefined ? undefined : location(record(data.target)),
-    badge: data.badge === undefined ? undefined : str(data.badge) };
+    badge: data.badge === undefined ? undefined : str(data.badge), ...(width ? { width } : {}) };
+  // A file can add a width to a balloon that sat near an edge. Text can only be measured in the
+  // browser: there, a wide balloon is brought back onto the sheet. Other labels stay as files always had them.
+  return width && measure ? keptOnSheet(parsed, measure) : parsed;
 }
 
 function comment(value: unknown): ProjectRecord['comments'][number] {
@@ -171,7 +201,8 @@ function decodePng(value: unknown): Png {
   return { blob: new Blob([bytes], { type: 'image/png' }), width: header.getUint32(16), height: header.getUint32(20) };
 }
 
-export async function deserializeWorks(file: Blob, verifyImage?: (image: Blob) => Promise<void>): Promise<ProjectRecord[]> {
+export async function deserializeWorks(file: Blob, verifyImage?: (image: Blob) => Promise<void>,
+  measure?: MeasureContext): Promise<ProjectRecord[]> {
   requireValue(file.size > 0 && file.size <= maxFileBytes);
   const parsed: unknown = JSON.parse(await file.text());
   const archive = record(parsed);
@@ -194,9 +225,15 @@ export async function deserializeWorks(file: Blob, verifyImage?: (image: Blob) =
     const records = array(pages);
     requireValue(records.length > 0 && records.length <= maxPages);
     const importedPages: PageRecord[] = records.map(value => {
-      const { text, labels, bitmap, paper, foreground, thumb, writingDraft } = record(value);
-      return { id: crypto.randomUUID(), writingDraft: writingDraft === undefined ? undefined : parseWritingDraft(writingDraft), text: str(text), labels: array(labels).map(label), bitmap: png(bitmap),
-        paper: png(paper), foreground: foreground === undefined ? undefined : png(foreground), thumb: png(thumb, true) };
+      const { text, labels, bitmap, paper, foreground, thumb, writingDraft, panels, panelClip } = record(value);
+      requireValue(panelClip === undefined || typeof panelClip === 'boolean');
+      const frames = panels === undefined ? undefined : parsePanels(panels);
+      const draft = writingDraft === undefined ? undefined : parseWritingDraft(writingDraft);
+      // A text started on a page that confines drawing belongs to the panel that was tapped.
+      requireValue(!draft?.anchor || !frames || panelClip === false || panelAt(frames, draft.anchor));
+      return { id: crypto.randomUUID(), writingDraft: draft, text: str(text), labels: array(labels).map(item => label(item, measure)), bitmap: png(bitmap),
+        paper: png(paper), foreground: foreground === undefined ? undefined : png(foreground), thumb: png(thumb, true),
+        ...(frames ? { panels: frames } : {}), ...(panelClip === false ? { panelClip } : {}) };
     });
     const speed = finite(fps);
     requireValue(speed > 0 && speed <= 60);

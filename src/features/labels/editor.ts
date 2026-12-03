@@ -1,6 +1,6 @@
 import { t } from '../../core/i18n';
 import {
-  centerOf, clampToPage, defaultTarget, drawLabel, drawLabels, hasTarget, labelExtent, labelFits, labelMargin, labelRenderer,
+  centerOf, clampToPage, defaultTarget, drawLabel, drawLabels, hasTarget, hasWidth, labelExtent, labelFits, labelMargin, labelRenderer,
   layoutOf, movedLabel, nextBadge,
   targetIsInside, typeHasTarget, typeOf, typePatch, variantOf, type LabelRenderer, type LabelType,
 } from '../../core/labels';
@@ -48,7 +48,17 @@ export function readLabelOptions(state: Pick<State, 'options'>) {
     font: String(o['@font']?.font ?? defaults.font),
     size: Number(o.label?.size ?? defaults.size),
     type: String(o.label?.type ?? defaults.type) as LabelType,
+    width: widthOf(o.label?.width),
   };
+}
+
+/** The choices of the Legenda panel. */
+type Choices = ReturnType<typeof readLabelOptions> & { color: string };
+const choiceKeys = ['font', 'size', 'type', 'width', 'color'] as const;
+
+/** The saved choice of balloon width as a label field: the narrow default is the absence of the field. */
+function widthOf(value: unknown): LabelObject['width'] {
+  return value === 'wide' || value === 'wider' ? value : undefined;
 }
 
 function defined<T extends object>(value: T): T {
@@ -69,6 +79,12 @@ export class LabelEditor {
   private known: readonly LabelObject[] = [];
   private mode: LayerMode = 'none';
   private suppress = false;
+  /**
+   * The child's own choices (letter, size, kind, width, colour): the last ones made in the panel,
+   * which the next label gets. While no label is shown the panel itself holds them; while a label
+   * is selected or being written the panel shows that label, and they are kept here. See `showPanel`.
+   */
+  private choices?: Choices;
   private warning?: HTMLElement;
   private barKey = '';
   private barButtons: HTMLElement[] = [];
@@ -78,6 +94,7 @@ export class LabelEditor {
       this.known = labels;
       drawLabels(ctx, this.effective(labels));
       this.syncChrome();
+      if (this.panelIsStale()) queueMicrotask(() => this.showPanel());
     },
     at: labelRenderer.at,
   };
@@ -135,6 +152,7 @@ export class LabelEditor {
   deactivate() {
     this.flush();
     this.selectedId = undefined;
+    this.showPanel();
     this.mode = 'none';
     this.layer?.setMode('none');
   }
@@ -152,6 +170,7 @@ export class LabelEditor {
     if (state.pageId !== previous.pageId) {
       this.selectedId = undefined;
       this.syncChrome();
+      this.showPanel();
     }
     if (this.mode !== 'label') return;
     if (state.settings.locale !== previous.settings.locale) {
@@ -170,28 +189,82 @@ export class LabelEditor {
     if (this.selectedId === id) return;
     this.selectedId = id;
     this.syncChrome();
+    if (!id) this.showPanel();
     if (!id && this.app) this.app.say(this.app.tool.hint);
     if (id) {
       this.app?.say(words.selected);
-      queueMicrotask(() => this.syncPanelFrom(id));
+      queueMicrotask(() => this.showPanel());
     }
   }
 
-  /** Show the selected label's own font, size, kind and colour in the options panel. */
-  private syncPanelFrom(id: string) {
+  /* ---------------------------------------------------------------- */
+  /* The panel                                                         */
+  /* ---------------------------------------------------------------- */
+  //
+  // One rule, in two places: `showPanel` decides what the panel shows, `applyOptions` what a
+  // choice made in it changes.
+  //
+  // - Nothing selected: the panel shows the child's choices, and a choice changes them.
+  // - A label with a shape (balloon, narrator) is selected: the panel shows its letter, size, kind,
+  //   colour and width. A choice changes that label and becomes the child's choice too.
+  // - A label without a shape (text, arrow, number) is selected: the same, except that it has no
+  //   width of its own: the panel keeps the child's width, which is what a conversion will use.
+  // - A label is being written (new, «Escrever», reopened by Desfazer or Refazer): as if selected.
+  // - The label is let go (free spot, Pronto, Cancelar, Apagar, Colar na folha, another page or
+  //   tool, or it is gone): the panel shows the child's choices again, in that same step.
+  // - A label changes kind: from no shape to a shape it takes the width in the panel, which is the
+  //   child's; between shapes it keeps its own; from a shape to none it loses it.
+
+  /** The label the panel is about: the one being written, or else the selected one. */
+  private shown(): LabelObject | undefined {
+    return this.session?.label ?? this.selected();
+  }
+
+  /** What the panel shows for a label, given the child's own choices. */
+  private choicesFor(label: LabelObject, own: Choices): Choices {
+    const size = labelSizes.reduce((best, step) => Math.abs(step - label.size) < Math.abs(best - label.size) ? step : best);
+    return { font: label.font, size, type: typeOf(label), color: label.color,
+      width: hasWidth(variantOf(label)) ? widthOf(label.width) : own.width };
+  }
+
+  /** What the panel should show now, and whether it already does. */
+  private panel() {
     const app = this.app;
-    const label = this.known.find(item => item.id === id);
-    if (!app || !label || this.selectedId !== id) return;
+    if (!app) return undefined;
+    const state = app.store.get();
+    const current: Choices = { ...readLabelOptions(state), color: state.color };
+    const label = this.shown();
+    if (!label && !this.choices) return undefined;
+    const wanted = label ? this.choicesFor(label, this.choices ?? current) : this.choices ?? current;
+    return { app, label, current, wanted, same: choiceKeys.every(key => current[key] === wanted[key]) };
+  }
+
+  /** True when the label the panel is about changed under it (Desfazer, Refazer). */
+  private panelIsStale() {
+    return this.mode === 'label' && !this.suppress && this.panel()?.same === false;
+  }
+
+  /**
+   * The one place that decides what the panel shows: the label it is about, or the child's own
+   * choices when there is none. The child's choices are put aside the moment a label takes the
+   * panel, and come back the moment it is let go.
+   */
+  private showPanel() {
+    const panel = this.panel();
+    if (!panel) return;
+    const { app, label, current, wanted, same } = panel;
+    if (label) this.choices ??= current;
+    else this.choices = undefined;
+    if (same) return;
     const { options } = app.store.get();
-    const nearest = labelSizes.reduce((best, step) => Math.abs(step - label.size) < Math.abs(best - label.size) ? step : best);
     this.suppress = true;
     try {
       app.store.set({
-        color: label.color,
+        color: wanted.color,
         options: {
           ...options,
-          '@font': { ...options['@font'], font: label.font },
-          label: { ...options.label, size: nearest, type: typeOf(label) },
+          '@font': { ...options['@font'], font: wanted.font },
+          label: { ...options.label, size: wanted.size, type: wanted.type, width: wanted.width ?? 'normal' },
         },
       });
     } finally {
@@ -199,34 +272,47 @@ export class LabelEditor {
     }
   }
 
-  /** The child changed font, size, kind or colour: apply it to the label being edited or selected. */
+  /**
+   * The one place that decides what a choice made in the panel changes: the label the panel is
+   * about, and with it the child's own choices. With no label, the panel holds the child's choices
+   * and there is nothing else to change.
+   */
   private applyOptions(state: State, previous: State) {
-    const target = this.session?.label ?? this.selected();
+    const target = this.shown();
     if (!target) return;
-    const was = readLabelOptions(previous);
-    const now = readLabelOptions(state);
+    const was: Choices = { ...readLabelOptions(previous), color: previous.color };
+    const now: Choices = { ...readLabelOptions(state), color: state.color };
+    const made = choiceKeys.filter(key => now[key] !== was[key]);
+    if (!made.length) return;
     const patch: Partial<LabelObject> = {};
-    if (now.font !== was.font) patch.font = now.font;
-    if (now.size !== was.size) patch.size = now.size;
-    if (state.color !== previous.color) patch.color = state.color;
-    if (now.type !== was.type) Object.assign(patch, this.convert(target, now.type));
-    if (!Object.keys(patch).length) return;
+    if (made.includes('font')) patch.font = now.font;
+    if (made.includes('size')) patch.size = now.size;
+    if (made.includes('color')) patch.color = now.color;
+    if (made.includes('type')) Object.assign(patch, this.convert(target, now.type));
+    // The width in the panel is the label's own, or the child's when the label had no shape:
+    // either way it is the width a label with a shape must end up with.
+    if (hasWidth(variantOf({ ...target, ...patch })) && now.width !== widthOf(target.width)) patch.width = now.width;
     if (this.session) {
       Object.assign(this.session.label, patch);
       this.refit(this.session);
       this.repaint();
-    } else {
-      if (patch.size !== undefined || patch.font !== undefined || patch.kind !== undefined) {
+    } else if (Object.keys(patch).length) {
+      if (patch.size !== undefined || patch.font !== undefined || patch.kind !== undefined || 'width' in patch) {
         const next = layoutOf({ ...target, ...patch });
         if (!labelFits(next)) {
+          // The label cannot take this choice: the panel goes back to showing the label as it is.
           this.app?.notify(words.tooLarge);
-          this.syncPanelFrom(target.id);
+          this.showPanel();
           return;
         }
         this.refitPatch(target, patch);
       }
       this.mutate(store => store.update(target.id, patch));
     }
+    // A choice the label took is the child's last choice, for the next label too.
+    this.choices = { ...(this.choices ?? was), ...Object.fromEntries(made.map(key => [key, now[key]])) };
+    // A label that lost its shape has no width to show: the panel keeps the child's.
+    this.showPanel();
   }
 
   /** Keep the working label on the page while its text grows. */
@@ -256,6 +342,8 @@ export class LabelEditor {
     patch.target = typeHasTarget(type)
       ? label.target ?? defaultTarget(layoutOf(next).bounds, next.size)
       : undefined;
+    // Only balloons and the narrator box have a width to choose.
+    if (label.width && !hasWidth(variantOf(next))) patch.width = undefined;
     return patch;
   }
 
@@ -271,11 +359,12 @@ export class LabelEditor {
     this.finish(true);
     if (this.session) return;
     const state = app.store.get();
-    const { font, size } = readLabelOptions(state);
+    const { font, size, width } = readLabelOptions(state);
     const label: LabelObject = {
       id: crypto.randomUUID(), x: 0, y: 0, text: '', font, size, color: state.color,
       ...defined(typePatch(type, this.known)),
     };
+    if (width && hasWidth(variantOf(label))) label.width = width;
     const { bounds, lineHeight } = layoutOf(label);
     label.x = type === 'text' ? point.x : point.x - bounds.w / 2;
     label.y = point.y - (type === 'text' ? lineHeight / 2 : bounds.h / 2);
@@ -283,6 +372,7 @@ export class LabelEditor {
     this.refit(this.session);
     if (typeHasTarget(type)) label.target = from ?? defaultTarget(layoutOf(label).bounds, size);
     this.selectedId = label.id;
+    this.showPanel();
     layer.field.open('');
     this.repaint();
     app.say(words.typing);
@@ -297,6 +387,7 @@ export class LabelEditor {
     const center = balloons.has(variantOf(label)) ? centerOf(layoutOf(label).bounds) : undefined;
     this.session = { label: structuredClone(label), isNew: false, center };
     this.selectedId = id;
+    this.showPanel();
     layer.field.open(label.text);
     this.repaint();
     this.app?.say(words.typing);
@@ -336,6 +427,9 @@ export class LabelEditor {
     if (app.tool.id !== 'label') return;
     this.session = structuredClone(session);
     this.selectedId = session.label.id;
+    // Desfazer or Refazer reopened the writing: the panel had gone back to the child's choices
+    // when it closed. It shows this label again, so that its choices can be seen and changed.
+    this.showPanel();
     this.layer?.field.open(session.label.text);
     this.repaint();
     app.say(words.typing);
@@ -361,6 +455,8 @@ export class LabelEditor {
     this.layer?.field.close();
     const label = { ...session.label, text: session.label.text.trimEnd() };
     this.selectedId = undefined;
+    // At once, not after the gesture: the tap that closes this label may open the next one.
+    this.showPanel();
     if (!commit) {
       const app = this.app;
       if (app && remember && session.label.text) {
@@ -409,6 +505,7 @@ export class LabelEditor {
     this.mutate(store => store.remove(id));
     this.selectedId = undefined;
     this.syncChrome();
+    this.showPanel();
   }
 
   duplicate(id: string) {
@@ -439,6 +536,7 @@ export class LabelEditor {
     });
     this.selectedId = undefined;
     this.syncChrome();
+    this.showPanel();
     app.surface.element.focus({ preventScroll: true });
     app.say(words.stuck);
   }
@@ -493,6 +591,9 @@ export class LabelEditor {
     if (!layer || this.mode !== 'label') return;
     const list = this.effective(this.known);
     if (this.selectedId && !list.some(label => label.id === this.selectedId)) this.selectedId = undefined;
+    // Every way of letting go of a label shows the child's choices at once. This catches the one
+    // that happens while drawing: the selected label is gone (Desfazer took it away).
+    if (!this.selectedId && !this.session && this.choices) queueMicrotask(() => this.showPanel());
     const entries: LabelEntry[] = list.map(label => ({ label, layout: layoutOf(label) }));
     const selected = entries.find(entry => entry.label.id === this.selectedId);
     layer.syncLabels(entries, this.selectedId, label => this.describe(label));

@@ -1,6 +1,7 @@
 import { pagePoint } from './draw';
+import { outsidePanels } from './panels';
 import type { Surface } from './surface';
-import { CANVAS_H, CANVAS_W, type PaintPointer, type Point, type Tool, type ToolContext } from './types';
+import { CANVAS_H, CANVAS_W, type PagePanel, type PaintPointer, type Point, type Tool, type ToolContext } from './types';
 
 type ActiveTool = { tool: Tool; context: ToolContext };
 
@@ -38,7 +39,18 @@ export class PointerInput {
   select(next: ActiveTool) {
     this.selected.tool.onDeselect?.(this.selected.context);
     this.selected = next;
+    this.surface.previewPanel();
     next.tool.onSelect?.(next.context);
+  }
+
+  /**
+   * The comic panel that confines a gesture starting at `point`. `null` means the point is
+   * in a margin of a page that confines gestures, so nothing may be painted from there.
+   */
+  private panelFor(point: Point): PagePanel | null | undefined {
+    const { tool, context } = this.selected;
+    if (this.surface.inGesture || !this.surface.confines || tool.confined?.(context) === false) return undefined;
+    return this.surface.panelAt(point) ?? null;
   }
 
   flushPending() {
@@ -116,15 +128,22 @@ export class PointerInput {
         const { tool, context } = this.active.activeTool;
         tool.move(point, this.active.previous, context);
         this.active.previous = point;
-      } else this.selected.tool.hover?.(point, this.selected.context);
+        this.surface.confine();
+      } else this.hover(point);
     } else if (!event.repeat) {
       if (this.pickColor) this.pickColor(point);
       else if (this.active) this.finish(point);
       else {
-        this.surface.begin();
+        const panel = this.panelFor(point);
+        if (panel === null) {
+          this.selected.context.say(outsidePanels);
+          return point;
+        }
+        this.surface.begin(panel);
         this.active = { id: -1, previous: point, activeTool: this.selected, fixed: false };
         const tap = this.selected.tool.tapOnly?.(this.selected.context, point);
         this.selected.tool.down(point, this.selected.context);
+        this.surface.confine();
         if (tap) this.finish(point);
         else this.gestureChanged();
       }
@@ -156,20 +175,34 @@ export class PointerInput {
       this.pickColor(point);
       return;
     }
+    const panel = this.panelFor(point);
+    if (panel === null) {
+      this.selected.context.say(outsidePanels);
+      return;
+    }
     const fixed = this.fixedClick() && !this.selected.tool.tapOnly?.(this.selected.context, point);
     this.active = { id: event.pointerId, previous: point, activeTool: this.selected, fixed };
-    this.surface.begin();
+    this.surface.begin(panel);
     this.surface.element.setPointerCapture(event.pointerId);
     this.selected.tool.down(point, this.selected.context);
+    this.surface.confine();
     this.gestureChanged();
   };
+
+  private hover(point: PaintPointer) {
+    const panel = this.panelFor(point);
+    this.surface.previewPanel(panel ?? undefined);
+    // On a margin the tap would be refused: show no preview of a mark that cannot be made.
+    if (panel === null) this.surface.clearOverlay();
+    else this.selected.tool.hover?.(point, this.selected.context);
+  }
 
   private move = (event: PointerEvent) => {
     if (this.touches.size > 1) return;
     const box = this.surface.element.getBoundingClientRect();
     const active = this.active;
     if (!active) {
-      if (!this.pickColor) this.selected.tool.hover?.(this.point(event, box), this.selected.context);
+      if (!this.pickColor) this.hover(this.point(event, box));
       return;
     }
     if (!active.fixed && active.id !== event.pointerId) return;
@@ -179,6 +212,9 @@ export class PointerInput {
       const point = this.point(sample, box, active.previous);
       tool.move(point, active.previous, context);
       active.previous = point;
+      // After every sample, not once per event: a tool that reads the drawing (Esborratar) must find
+      // the same pixels outside the panel however the browser groups the samples.
+      this.surface.confine();
     }
   };
 
@@ -196,8 +232,12 @@ export class PointerInput {
     if (!active) return;
     this.active = undefined;
     const { tool, context } = active.activeTool;
-    if (point.x !== active.previous.x || point.y !== active.previous.y) tool.move(point, active.previous, context);
+    if (point.x !== active.previous.x || point.y !== active.previous.y) {
+      tool.move(point, active.previous, context);
+      this.surface.confine();
+    }
     tool.up(point, context);
+    this.surface.confine();
     if (!tool.manualCommit) context.commit();
     this.gestureChanged();
   }

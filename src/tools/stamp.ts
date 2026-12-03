@@ -4,7 +4,8 @@ import { drawStamp } from '../core/tooling/stamp-art';
 import type { PaintPointer, Tool, ToolContext } from '../core/types';
 import { icons } from '../ui/icons';
 
-export const stampSizes = [60, 115, 190, 295, 415];
+/** The last step is for close-ups: a stamp taller than half the sheet. */
+export const stampSizes = [60, 115, 190, 295, 415, 640];
 const angles = Array.from({ length: 360 }, (_, angle) => angle);
 
 function draw(p: PaintPointer, c: ToolContext, preview: boolean) {

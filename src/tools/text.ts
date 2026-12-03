@@ -13,6 +13,8 @@ export default {
   hasPendingEdit() { return bitmapText.typing; },
   undoPendingEdit() { return bitmapText.undoEdit(); },
   flushPending() { bitmapText.flush(); },
+  // The text field picks its own panel: a tap in the margin must still be able to land the text.
+  confined: () => false,
   down(p) { bitmapText.open(p); },
   move() {},
   up() { bitmapText.focus(); },

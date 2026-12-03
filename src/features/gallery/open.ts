@@ -251,7 +251,9 @@ export async function openWork(app: App, trash: Trash) {
           const thumb = viewport(240, 180, true);
           thumb.drawImage(paper.canvas, 0, 0, 240, 180);
           const image = png(paper.canvas);
-          const work = createProject({ id: crypto.randomUUID(), bitmap: image, paper: image, thumb: png(thumb.canvas), labels: [], text: '' });
+          // The frames are now part of the paper; the panels still say where each one is.
+          const work = createProject({ id: crypto.randomUUID(), bitmap: image, paper: image, thumb: png(thumb.canvas), labels: [], text: '',
+            ...(source.panels?.length ? { panels: source.panels } : {}) });
           if (await app.documents.open(work)) {
             close();
             app.say(words.imported);
