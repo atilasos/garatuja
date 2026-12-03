@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import type { LabelObject } from '../../src/core/types';
+import { addSamePage } from './add-page';
 
 /**
  * What the Legenda panel shows and what a choice in it changes, one transition at a time.
@@ -192,7 +193,7 @@ test('the Legenda panel follows one rule through every transition', async ({ pag
   // Let go by going to another page and coming back.
   await select(B);
   await expectPanel(page, 'B selected again', 'Narrador', 'wide');
-  await choose(page, 'Adicionar página');
+  await addSamePage(page);
   await expect(control(page, 'Página 2')).toHaveAttribute('aria-pressed', 'true');
   await expectPanel(page, 'on another page', 'Pensamento', 'wider');
   await choose(page, 'Página 1');

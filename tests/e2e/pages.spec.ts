@@ -1,6 +1,7 @@
 import { fillDetails } from './work-details';
 import { readFile } from 'node:fs/promises';
 import { expect, test, type Page } from '@playwright/test';
+import { addSamePage } from './add-page';
 
 function control(page: Page, name: string) {
   return page.getByRole('button', { name, exact: true });
@@ -60,10 +61,10 @@ test('arranges pages, preserves paper and history, records animations, and excha
   const beforeThumb = await first.locator('img').getAttribute('src');
   await mark(page);
   await expect(first.locator('img')).not.toHaveAttribute('src', beforeThumb ?? '');
-  await control(page, 'Adicionar página').click();
+  await addSamePage(page);
   await expect(control(page, 'Página 2')).toHaveAttribute('aria-pressed', 'true');
   await mark(page);
-  await control(page, 'Adicionar página').click();
+  await addSamePage(page);
   await expect(control(page, 'Página 3')).toHaveAttribute('aria-pressed', 'true');
   await control(page, 'Organizar').click();
   await control(page, 'Duplicar página').click();
@@ -235,7 +236,7 @@ test('inherits a template and prints a cover and each page on separate A4 sheets
   await expect(page.getByRole('dialog')).toHaveCount(0);
   const paper = await page.evaluate(() => window.__garatuja?.pixel(500, 100));
   expect(paper).not.toEqual([255, 255, 255, 255]);
-  await control(page, 'Adicionar página').click();
+  await addSamePage(page);
   await expect(control(page, 'Página 2')).toHaveAttribute('aria-pressed', 'true');
   expect(await page.evaluate(() => window.__garatuja?.pixel(500, 100))).toEqual(paper);
   await control(page, 'O meu texto').click();
@@ -267,7 +268,7 @@ test('inherits a template and prints a cover and each page on separate A4 sheets
 
 test('«Ver seguinte» becomes available again when onion skin is switched on while the paper is busy', async ({ page }) => {
   await ready(page);
-  await control(page, 'Adicionar página').click();
+  await addSamePage(page);
   await expect(control(page, 'Página 2')).toHaveAttribute('aria-pressed', 'true');
   await control(page, 'Página 1').click();
   await expect(control(page, 'Página 1')).toHaveAttribute('aria-pressed', 'true');

@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { expect, test, type Page } from '@playwright/test';
 import { fillDetails } from './work-details';
+import { addSamePage } from './add-page';
 
 const white = [255, 255, 255, 255];
 const blue = [73, 125, 187, 255];
@@ -192,8 +193,11 @@ test('a stamp placed next to the frame is cut by it', async ({ page }) => {
 test('a work can mix a plain cover with comic pages of different layouts', async ({ page }) => {
   await ready(page);
   await expect(await pageOptions(page)).toBeHidden();
-  await choose(page, 'Página com modelo');
+  await page.keyboard.press('Escape');
+  // «Adicionar» opens «Página nova»: the page in view first, then the paper and template picker.
+  await choose(page, 'Adicionar página');
   const dialog = page.getByRole('dialog', { name: 'Página nova' });
+  await expect(dialog.getByRole('button', { name: 'Igual a esta', exact: true })).toBeFocused();
   await expect(dialog.getByRole('button', { name: 'Liso', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await dialog.getByRole('button', { name: 'Céu', exact: true }).click();
   await dialog.getByRole('button', { name: 'Banda desenhada: 1 em cima e 2 em baixo', exact: true }).click();
@@ -206,19 +210,21 @@ test('a work can mix a plain cover with comic pages of different layouts', async
   const inside = await pageOptions(page);
   await expect(inside).toBeVisible();
   await expect(inside).toHaveAttribute('aria-pressed', 'true');
+  await expect(control(page, 'Página com modelo')).toHaveCount(0);
   await page.keyboard.press('Escape');
 
-  // The quick «Adicionar» keeps copying the paper of the page in view, panels included.
+  // «Igual a esta» copies the paper of the page in view, panels included.
   await choose(page, 'Adicionar página');
+  await dialog.getByRole('button', { name: 'Igual a esta', exact: true }).click();
+  await expect(dialog).toHaveCount(0);
   await expect(control(page, 'Página 3')).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.locator('.hint')).toContainText('Página com modelo');
+  await expect(page.locator('.hint')).toHaveText('Tens uma página nova, com o mesmo papel.');
   expect(await pixel(page, 800, 300)).toEqual([212, 235, 248, 255]);
   expect(await panelsOf(page)).toBe(3);
 
   for (const [name, count] of [['Banda desenhada: 3 tiras', 3], ['Banda desenhada: 2 em cima e 1 em baixo', 3], ['Banda desenhada: 1 vinheta', 1]] as const) {
-    await choose(page, 'Organizar');
-    await choose(page, 'Página com modelo');
-    // The dialog opens on the last choice, like «Novo trabalho».
+    await choose(page, 'Adicionar página');
+    // The picker opens on the last choice, like «Novo trabalho».
     await expect(dialog.getByRole('button', { name: count === 3 && name.endsWith('tiras') ? 'Céu' : 'Branco', exact: true }))
       .toHaveAttribute('aria-pressed', 'true');
     await dialog.getByRole('button', { name: 'Branco', exact: true }).click();
@@ -271,7 +277,7 @@ test('«Dentro da vinheta» switches the confinement off and on for one page, an
   expect(await pixel(page, 1200, 300)).toEqual(blue);
 
   // The choice belongs to this page: a duplicate keeps it, a page added from it starts confined again.
-  await choose(page, 'Adicionar página');
+  await addSamePage(page);
   await expect(control(page, 'Página 2')).toHaveAttribute('aria-pressed', 'true');
   await expectInside(true);
   await choose(page, 'Página 1');

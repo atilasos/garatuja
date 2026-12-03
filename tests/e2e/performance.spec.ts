@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { addSamePage } from './add-page';
 
 const runs = 5;
 
@@ -75,7 +76,7 @@ test('measures the drawing desk at Chromium CPU 4× slowdown', async ({ page, co
     await button(page, 'Desfazer').click();
 
     if (i === 0) {
-      await button(page, 'Adicionar página').click();
+      await addSamePage(page);
       await expect(button(page, 'Página 2')).toHaveAttribute('aria-pressed', 'true');
     }
     const pageButton = button(page, i % 2 ? 'Página 2' : 'Página 1');

@@ -70,7 +70,7 @@ Uma feature pode usar `stamps.add(def)` para registar um carimbo em execução. 
 
 ## Modelo
 
-Cria `src/starters/frame.ts`. A app pinta primeiro a cor escolhida no diálogo **Novo** ou em **Organizar → Página com modelo**. `paper` pode deixá-la à vista ou desenhar sobre ela. A borracha repõe o resultado de `paper`. Usa `foreground` para traços que ficam por cima do desenho e limitam o enchimento.
+Cria `src/starters/frame.ts`. A app pinta primeiro a cor escolhida no diálogo **Novo** ou em **Adicionar → Página nova**. `paper` pode deixá-la à vista ou desenhar sobre ela. A borracha repõe o resultado de `paper`. Usa `foreground` para traços que ficam por cima do desenho e limitam o enchimento.
 
 ```ts
 import type { StarterDef } from '../core/types';

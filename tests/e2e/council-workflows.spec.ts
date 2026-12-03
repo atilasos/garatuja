@@ -1,6 +1,7 @@
 import { expect, test, type Page, type TestInfo } from '@playwright/test';
 import { HISTORY_BUDGET } from '../../src/core/history';
 import { fillDetails } from './work-details';
+import { addSamePage } from './add-page';
 
 const control = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 async function ready(page: Page) {
@@ -95,7 +96,7 @@ test('shows page writing next to the paper, marks its thumbnail and remembers co
   await expect(strip).toHaveCount(0);
   await control(page, 'Mostrar texto').click();
   await expect(strip).toContainText('barco saiu cedo');
-  await control(page, 'Adicionar página').click();
+  await addSamePage(page);
   await expect(strip).toContainText('Escreve aqui o teu texto');
   await control(page, 'Página 1').click();
   await expect(strip).toContainText('barco saiu cedo');
@@ -105,7 +106,7 @@ test('onion skin leaves a current color pixel exact outside ghost marks', async 
   await ready(page);
   await control(page, 'Preto').click();
   await tap(page, 95, 100);
-  await control(page, 'Adicionar página').click();
+  await addSamePage(page);
   await expect(control(page, 'Página 2')).toHaveAttribute('aria-pressed', 'true');
   await control(page, 'Encher').click();
   await control(page, 'Vermelho').click();
@@ -164,7 +165,7 @@ test('gallery presents selected works in order, including all pages and automati
   await control(page, 'Começar').click();
   await fillDetails(page, { title: 'Flores do jardim', author: 'Iara' });
   await tap(page, 600, 500);
-  await control(page, 'Adicionar página').click();
+  await addSamePage(page);
   await expect(control(page, 'Página 2')).toHaveAttribute('aria-pressed', 'true');
   await control(page, 'Novo').click();
   await control(page, 'Praia e mar').click();

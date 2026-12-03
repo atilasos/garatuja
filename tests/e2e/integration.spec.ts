@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { expect, test, type Page, type TestInfo } from '@playwright/test';
 import { fillDetails } from './work-details';
+import { addSamePage } from './add-page';
 
 const white = [255, 255, 255, 255];
 const control = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
@@ -138,7 +139,7 @@ test('makes a four-page story with characters, speech, reading, presentation and
     'Os dois procuraram um sítio fresco.', 'Encontraram sombra e ficaram a conversar.',
   ];
   for (const [i, text] of texts.entries()) {
-    if (i) await choose(page, 'Adicionar página');
+    if (i) await addSamePage(page);
     await expect(control(page, `Página ${i + 1}`)).toHaveAttribute('aria-pressed', 'true');
     await tool(page, 'Carimbo');
     if (!i) {
