@@ -5,6 +5,7 @@ import type { IconSvg, L10n } from '../../core/types';
 import type { App, Feature } from '../../ui/app';
 import { art, button, h } from '../../ui/dom';
 import { icons } from '../../ui/icons';
+import { pageIcons } from '../pages/icons';
 import { extraIcons } from '../settings/icons';
 import './help.css';
 
@@ -26,6 +27,10 @@ const workCards: { icon: IconSvg; label: L10n; text: L10n }[] = [
   { icon: icons.new, label: { pt: 'Novo', en: 'New' }, text: { pt: 'Uma folha nova. A antiga fica guardada.', en: 'A new sheet. The old one stays saved.' } },
   { icon: icons.open, label: { pt: 'Abrir', en: 'Open' }, text: { pt: 'Vê os teus trabalhos.', en: 'See your works.' } },
   { icon: icons.save, label: { pt: 'Guardar', en: 'Save' }, text: { pt: 'Tudo se guarda sozinho. Este botão confirma.', en: 'Everything saves by itself. This button confirms.' } },
+  { icon: pageIcons.download, label: { pt: 'Exportar', en: 'Export' }, text: {
+    pt: 'Escolhe .garatuja para continuares a trabalhar ou PNG para levares uma imagem da página.',
+    en: 'Choose .garatuja to keep working or PNG for a picture of this page.',
+  } },
   { icon: icons.text, label: { pt: 'O meu texto', en: 'My text' }, text: { pt: 'Escreve o texto que o desenho ilustra.', en: 'Write the text your picture shows.' } },
 ];
 

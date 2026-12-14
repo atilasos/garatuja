@@ -212,3 +212,35 @@ test('rejects a text draft whose tap lies outside every panel of a page that con
   // When the child chose to draw across the panels, a text may start anywhere.
   await expect(archive({ x: 110, y: 110 }, false)).resolves.toHaveLength(1);
 });
+
+test('restores writing areas and links an unfinished correction to the imported text', async () => {
+  const original = work();
+  const page = original.pages[0];
+  const anchor = { x: 850, y: 130 };
+  page.writingAreas = [{ x: 120, y: 90, w: 1000, h: 100, spacing: 100, centered: true },
+    { x: 500, y: 320, w: 220, h: 220, circle: true }];
+  const style = { x: 350, y: 100, font: 'Andika', color: '#234567', size: 60 };
+  page.labels = [{ ...style, id: 'title', kind: 'text', text: 'Título', writing: { wrapWidth: 936, anchor, outline: true, centered: true, spacing: 100 } }];
+  page.writingDraft = { ...style, anchor, outline: true, text: 'Título\nmais longo', editing: 'title' };
+  const file = await serializeWorks([original]);
+  const [imported] = await deserializeWorks(file);
+  const copy = imported.pages[0];
+  expect(copy.writingAreas).toEqual(page.writingAreas);
+  expect(copy.labels[0].writing).toEqual(page.labels[0].writing);
+  expect(copy.labels[0].id).not.toBe('title');
+  expect(copy.writingDraft).toEqual({ ...page.writingDraft, editing: copy.labels[0].id });
+
+  const json = await file.text();
+  for (const change of [
+    { writingAreas: [{ ...page.writingAreas[0], y: -1 }] },
+    { writingAreas: [{ ...page.writingAreas[0], spacing: 0 }] },
+    { writingAreas: [{ ...page.writingAreas[1], h: 500 }] },
+    { labels: [{ ...page.labels[0], writing: { wrapWidth: 0 } }] },
+    { writingDraft: { ...page.writingDraft, anchor: { x: 1601, y: 5 } } },
+    { writingDraft: { ...page.writingDraft, editing: 'missing' } },
+  ]) {
+    const archive = JSON.parse(json);
+    Object.assign(archive.works[0].pages[0], change);
+    await expect(deserializeWorks(new Blob([JSON.stringify(archive)]))).rejects.toThrow();
+  }
+});

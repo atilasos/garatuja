@@ -1,0 +1,21 @@
+.export-choice {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 5px 14px;
+  padding: 18px 14px;
+  text-align: start;
+  font-size: 1.05rem;
+  overflow-wrap: anywhere;
+}
+.export-choice .icon {
+  grid-row: span 2;
+  width: 56px;
+  height: 56px;
+  padding: 6px;
+  border-radius: 16px;
+  background: var(--selected);
+}
+.export-choice + .export-choice .icon { background: #dcedfb; }
+.export-detail { color: var(--muted); font-weight: 400; font-size: .92rem; line-height: 1.4; }
+.export-status { margin: 0; }
+.export-status:empty { display: none; }

@@ -52,3 +52,16 @@
 @media (max-width: 540px) {
   .label-field, .label-field:focus-visible { outline-offset: 0; }
 }
+
+.writing-guide {
+  position: absolute;
+  border-radius: 9px;
+  background: #2998890c;
+  outline: 1.5px dashed #286c5699;
+  outline-offset: -1px;
+  box-shadow: inset 0 0 0 2px #ffffff80;
+}
+.high-contrast .writing-guide { outline: 2px dashed var(--selected-edge); }
+.writing-guide.rounded-guide { border-radius: 999px; outline-offset: -5px; box-shadow: none; }
+.moving-text .label-item { outline: 2px dashed var(--focus); box-shadow: 0 0 0 3px #fff; }
+.sheet:has(.moving-text):not(.picking, .large-cursor) { cursor: move; }

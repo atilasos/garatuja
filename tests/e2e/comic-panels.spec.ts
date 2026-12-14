@@ -343,12 +343,18 @@ test('every drawing tool is confined, while labels, Mover and whole-sheet magic 
   await page.keyboard.type('Era uma vez um gato que queria ver o mar e foi a pé');
   await choose(page, 'Pousar');
   await expect(field).toBeHidden();
+  const textInk = (area: Area) => page.evaluate(({ x, y, w, h }) => {
+    const data = window.__garatuja!.app.surface.labels.getImageData(x, y, w, h).data;
+    let count = 0;
+    for (let i = 3; i < data.length; i += 4) if (data[i]) count++;
+    return count;
+  }, area);
   const text = { ...left, y: 700, h: 452 };
-  expect(await inked(page, text)).toBeGreaterThan(2000);
+  expect(await textInk(text)).toBeGreaterThan(2000);
   // The text wraps at the frame instead of running into the next panel.
-  expect(await inked(page, { ...text, y: 860 })).toBeGreaterThan(500);
-  expect(await inked(page, { ...right, y: 700, h: 452 })).toBe(0);
-  expect(await inked(page, gutter)).toBe(0);
+  expect(await textInk({ ...text, y: 860 })).toBeGreaterThan(500);
+  expect(await textInk({ ...right, y: 700, h: 452 })).toBe(0);
+  expect(await textInk(gutter)).toBe(0);
   // A tap on the margin lands the text being typed and opens no field there.
   await tap(page, 1000, 800);
   await expect(field).toBeFocused();
@@ -356,7 +362,7 @@ test('every drawing tool is confined, while labels, Mover and whole-sheet magic 
   await tap(page, 800, 1180);
   await expect(field).toBeHidden();
   await expect(page.locator('.hint')).toHaveText(margin);
-  expect(await inked(page, { ...right, y: 700, h: 452 })).toBeGreaterThan(100);
+  expect(await textInk({ ...right, y: 700, h: 452 })).toBeGreaterThan(100);
 
   await choose(page, 'Borracha');
   await choose(page, 'Máximo');
@@ -369,8 +375,8 @@ test('every drawing tool is confined, while labels, Mover and whole-sheet magic 
   await tap(page, 800, 40);
   await page.keyboard.type('Entretanto');
   await choose(page, 'Pronto');
-  const labels = await page.evaluate(() => window.__garatuja?.app.documents.snapshot().pages[0].labels.length);
-  expect(labels).toBe(1);
+  const labels = await page.evaluate(() => window.__garatuja?.app.documents.snapshot().pages[0].labels);
+  expect(labels?.map(label => label.kind)).toEqual(['text', 'text', 'callout']);
 
   await choose(page, 'Magia');
   await choose(page, 'Espelho');

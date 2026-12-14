@@ -334,21 +334,21 @@ export function lineWidthFor(size: number) {
 }
 
 /** Font string, line height and baseline offset of a font at a size (same maths as CSS half-leading). */
-export function fontMetrics(fontId: string, size: number, ctx: MeasureContext) {
+export function fontMetrics(fontId: string, size: number, ctx: MeasureContext, spacing?: number) {
   const font = canvasFont(fontId, size);
   ctx.font = font;
   const probe = ctx.measureText('Hgé');
   const ascent = probe.fontBoundingBoxAscent ?? size * .8;
   const descent = probe.fontBoundingBoxDescent ?? size * .2;
-  const lineHeight = size * lineHeightOf(fontId);
+  const lineHeight = spacing ?? size * lineHeightOf(fontId);
   return { font, lineHeight, baseline: (lineHeight - (ascent + descent)) / 2 + ascent };
 }
 
 export interface PlainLayout { lines: string[]; lineHeight: number; baseline: number; font: string; width: number }
 
-/** Wrapped plain text for the bitmap Text tool: same fonts and wrapping as labels. */
-export function layoutPlain(text: string, fontId: string, size: number, maxWidth: number, ctx: MeasureContext): PlainLayout {
-  const metrics = fontMetrics(fontId, size, ctx);
+/** Wrapped plain text for the Text tool, including the spacing of ruled templates. */
+export function layoutPlain(text: string, fontId: string, size: number, maxWidth: number, ctx: MeasureContext, spacing?: number): PlainLayout {
+  const metrics = fontMetrics(fontId, size, ctx, spacing);
   const measure: Measure = value => ctx.measureText(value).width;
   const lines = wrapText(text, maxWidth, measure);
   return { ...metrics, lines, width: Math.max(0, ...lines.map(measure)) };
@@ -356,6 +356,13 @@ export function layoutPlain(text: string, fontId: string, size: number, maxWidth
 
 export function layoutLabel(label: LabelObject, ctx: MeasureContext): LabelLayout {
   const s = label.size;
+  if (label.writing) {
+    const { wrapWidth, spacing, centered } = label.writing;
+    const plain = layoutPlain(label.text, label.font, s, wrapWidth, ctx, spacing);
+    const bounds = { x: label.x, y: label.y, w: plain.width, h: plain.lineHeight * plain.lines.length };
+    return { ...plain, variant: 'text', lineWidth: 0, wrapWidth, align: centered ? 'center' : 'left',
+      bounds, textBox: bounds, radius: 0 };
+  }
   const { font, lineHeight, baseline } = fontMetrics(label.font, s, ctx);
   const variant = variantOf(label);
   const measure: Measure = text => ctx.measureText(text).width;
@@ -628,20 +635,24 @@ export interface DrawOptions {
   hideText?: ReadonlySet<string>;
 }
 
-function drawText(ctx: Path, label: LabelObject, layout: LabelLayout, color: string) {
+export function textOutline(color: string, size: number) {
   // The halo has to contrast with the letters: white around dark text, dark around light text.
   const light = /^#[\da-f]{6}$/i.test(color) && luminance(hexToRgb(color)) > .5;
+  return { color: light ? 'rgba(53, 43, 35, .7)' : 'rgba(255, 255, 255, .9)', width: Math.max(4, size / 7) };
+}
+
+function drawText(ctx: Path, label: LabelObject, layout: LabelLayout, color: string) {
   ctx.font = layout.font;
   ctx.textAlign = layout.align;
   ctx.textBaseline = 'alphabetic';
   ctx.lineJoin = 'round';
   const x = layout.align === 'center' ? layout.textBox.x + layout.textBox.w / 2 : layout.textBox.x;
-  const halo = layout.variant === 'text';
+  const halo = layout.variant === 'text' && (!label.writing || label.writing.outline) && textOutline(color, label.size);
   layout.lines.forEach((line, i) => {
     const y = layout.textBox.y + i * layout.lineHeight + layout.baseline;
     if (halo) {
-      ctx.strokeStyle = light ? 'rgba(53, 43, 35, .7)' : 'rgba(255, 255, 255, .9)';
-      ctx.lineWidth = Math.max(4, label.size / 7);
+      ctx.strokeStyle = halo.color;
+      ctx.lineWidth = halo.width;
       ctx.strokeText(line, x, y);
     }
     ctx.fillStyle = color;

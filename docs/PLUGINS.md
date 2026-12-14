@@ -87,7 +87,9 @@ export default {
 } satisfies StarterDef;
 ```
 
-Um modelo de banda desenhada declara também `panels(w, h)`, que devolve as vinhetas como retângulos arredondados (`PagePanel`). O raio dos cantos é de 48 px no máximo: um raio maior é reduzido, e as medidas são arredondadas ao píxel. A página guarda-as e o motor mantém cada gesto dentro da vinheta onde começa. Usa `comic(id, label, filas)` de `src/starters/lib/art.ts` para desenhar as molduras e declarar as vinhetas com as mesmas medidas. O terceiro argumento indica quantas vinhetas tem cada fila.
+Para escrever num modelo, declara `writingAreas(w, h)`. Usa `ruled(x, primeiraLinha, largura, entrelinha, linhas, centrado)` de `src/core/writing.ts` e desenha as linhas nas mesmas coordenadas com `rules(ctx, areas)` de `src/starters/lib/classroom.ts`. Uma caixa usa `{ x, y, w, h, centered: true }`. Para um círculo usa um quadrado com `circle: true`. O toque pode ser em qualquer ponto do círculo e o texto fica dentro dele. Com `startWithText: true`, a folha abre com Texto ativo se a ferramenta estiver disponível.
+
+Um modelo de banda desenhada declara também `panels(w, h)`, que devolve as vinhetas como retângulos arredondados (`PagePanel`). O raio dos cantos é de 48 px no máximo. Um raio maior é reduzido e as medidas são arredondadas ao píxel. A página guarda-as e o motor mantém cada gesto dentro da vinheta onde começa. Usa `comic(id, label, filas)` de `src/starters/lib/art.ts` para desenhar as molduras e declarar as vinhetas com as mesmas medidas. O terceiro argumento indica quantas vinhetas tem cada fila.
 
 ```ts
 import { comic } from './lib/art';

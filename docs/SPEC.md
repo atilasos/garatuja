@@ -41,7 +41,7 @@ Regras de produto — não são negociáveis por conveniência técnica.
 - Uma página só → desenho simples. Várias páginas → **história** (livro) ou **animação**: é o
   mesmo objeto visto de duas maneiras («Ler» mostra página + texto; «Animar» passa as páginas depressa).
 - O bitmap da página é **opaco** (1600×1200, 4:3). O papel fica guardado à parte para a borracha.
-- Acima do bitmap: desenho-guia do modelo (opcional), legendas vetoriais, sobreposição de pré-visualização,
+- Acima do bitmap ficam o desenho-guia do modelo (opcional), os textos e as legendas vetoriais, a sobreposição de pré-visualização,
   e papel vegetal (página anterior a ~25 %) quando ligado.
 - Uma página criada com um modelo de banda desenhada guarda as suas **vinhetas** (retângulos arredondados, com
   cantos de 48 px de raio no máximo; os modelos usam 18 px).
@@ -97,10 +97,10 @@ Pingo · Ouvir · Som · Definições
 | Ferramenta | id | Conteúdo |
 | --- | --- | --- |
 | Pintar | `paint` | ≥ 20 pincéis (`BrushDef`): redondo, quadrado, caligrafia, giz, lápis de cera, aguarela, spray, marcador, pontilhado, direcionais (seta, pegadas), animados (cintilante), pressão da caneta e 5 tamanhos. Espaçamento em três passos na interface completa |
-| Carimbo | `stamp` | categorias, incluindo Pessoas de corpo inteiro; seis tamanhos de 60 a 640 px (Gigante, para os grandes planos); espelhar, virar, rodar; carimbos tingíveis; **«Os meus carimbos»** |
+| Carimbo | `stamp` | Pesquisa por nome ou categoria, mesmo sem acentos. Inclui Na ilha, Fundo do mar, Matemática, Pessoas de corpo inteiro e Os meus carimbos. Seis tamanhos de 60 a 640 px, espelho, inversão, rotação e carimbos tingíveis. |
 | Linhas | `lines` | reta com qualquer pincel e o espaçamento escolhido em Pintar; Shift = ângulos de 15° |
 | Formas | `shapes` | quadrado, retângulo, círculo, elipse, triângulo, pentágono, hexágono, octógono, losango, estrelas 5/6 pontas, coração, seta; cheio/contorno; do centro/do canto; rodar |
-| Texto | `text` | escreve no bitmap; fontes: Andika, manuscrita escolar (Playwrite PT), título, máquina de escrever; tamanhos; o bloco sobe e desloca-se para a esquerda para caber na folha. A largura respeita a palavra mais longa até ao limite da folha. O aviso aparece quando o bloco excede a folha; opção Só maiúsculas em toda a interface |
+| Texto | `text` | Blocos editáveis com quatro letras, cinco tamanhos e contorno opcional. **Mover texto** permite arrastar sem abrir o editor. As setas movem o bloco selecionado. Tocar num texto permite corrigi-lo ou apagá-lo. A escrita livre ajusta a posição à folha. Nas zonas de escrita, a posição e a mudança de linha seguem o modelo. |
 | Legenda | `label` | texto que continua editável (mover, reescrever, apagar). Em clique fixo, Só texto e Narrador abrem ao primeiro toque numa zona livre. Mover uma legenda ou a sua pega continua a usar dois cliques. Pronto mantém aberto o campo se o texto exceder a folha e liberta a seleção quando a edição é aceite; **seta de legenda** e **número** para esquemas de texto informativo; **balões** de fala/pensamento/grito para narrativa. **Largura do balão** (Estreito, Largo, Muito largo) aparece para os balões e para o Narrador: o texto muda de linha a 1, 1,7 ou 2,6 vezes a largura de sempre, até 80 % da largura da folha e sem o balão sair dela. Aplica-se ao balão novo, ao selecionado e ao que está a ser escrito. O painel segue a regra descrita abaixo da tabela |
 | Encher | `fill` | sólido, gradiente linear, radial, padrões, Pincel com cinco tamanhos, limitado à zona tocada e Apagar zona para repor o papel; tolerância que respeita linhas do modelo |
 | Magia | `magic` | ≥ 60 efeitos (`MagicEffect`) em 5 categorias: pintar, cor, distorcer, padrões, página inteira |
@@ -110,6 +110,7 @@ Pingo · Ouvir · Som · Definições
 | Novo | — | cor do papel + modelos estruturais (liso, linhas, quadriculado, banda desenhada com 1, 2, 3, 4 ou 6 vinhetas, 1 em cima e 2 em baixo, 2 em cima e 1 em baixo e 3 tiras, esquema com legendas, ciclo, linha do tempo, cartaz) e cenários |
 | Abrir | — | galeria com miniaturas; apagar (com confirmação e «anular»); diapositivos; importar/exportar |
 | Guardar | — | automático + botão explícito (dá confiança); nunca pede nome de ficheiro |
+| Exportar | — | Escolha entre o trabalho completo em `.garatuja` e uma imagem PNG da página atual. O rascunho segue apenas no trabalho completo. |
 | Imprimir | — | página (desenho + texto), livro inteiro; pode ser desligado pelo professor |
 
 **Painel da Legenda.** O painel mostra a letra, o tamanho, o tipo, a cor e a largura, e segue uma regra única:
@@ -140,6 +141,7 @@ inteira, o interruptor Em toda a folha fica junto dos tamanhos.
   **Ou escolhe outro papel** traz o seletor de cor do papel e de modelo do diálogo Novo e o botão **Criar página**,
   para o mesmo trabalho ter uma capa lisa e páginas com disposições diferentes. O seletor abre na última escolha
   mas não rola até ela, para «Igual a esta» ficar à vista.
+- **Escrita nos modelos.** O filtro **Com espaço para escrever** reúne modelos com zonas de escrita. Com Texto ativo, as guias tracejadas assinalam essas zonas e desaparecem na exportação. Um toque em qualquer ponto da caixa do título centra o texto na capa. Um toque numa linha escolhe a primeira linha do parágrafo. A escrita ajusta o tamanho da letra e avisa quando já não cabe. Um parágrafo termina antes da próxima linha ocupada. **Texto livre** e o arrastamento desligam o bloco da guia.
 - **Vinhetas.** Numa página de banda desenhada, Pintar, Linhas, Formas, Carimbo, Encher, Borracha, Texto e os
   pincéis de Magia ficam dentro da vinheta onde o gesto começa, incluindo os cantos arredondados. A
   pré-visualização mostra o mesmo corte. Na margem não há pré-visualização. O Texto muda de linha na moldura da
@@ -283,5 +285,6 @@ Só maiúsculas aplica-se à interface e ao texto introduzido enquanto a opção
 - `PageRecord.panels` é opcional. Guarda as vinhetas da página para o motor limitar cada gesto à vinheta onde começa.
 - `PageRecord.panelClip` é opcional. O valor `false` regista que a criança desligou Dentro da vinheta nessa página. A ausência do campo significa que a regra está ligada.
 - `LabelObject.width` é opcional (`'wide'` ou `'wider'`). Regista a Largura do balão escolhida para um balão ou para a caixa do Narrador. A ausência do campo é a largura estreita de sempre, por isso as legendas existentes não mudam.
-- `WritingDraft.anchor` é opcional. Guarda o toque que abriu um texto numa página com vinhetas, para o rascunho voltar à mesma vinheta mesmo que o tamanho da letra tenha mudado.
+- `StarterDef.writingAreas` define os espaços de escrita guardados com a página. `LabelObject.writing` identifica os blocos de Texto e conserva largura, alinhamento, entrelinha, contorno e ligação à guia. Estes campos são opcionais no formato v2.
+- `WritingDraft.anchor` guarda o toque que escolheu a vinheta ou a zona de escrita. Ao duplicar ou importar, `WritingDraft.editing` passa a apontar para a cópia do texto em correção.
 - `Tool.confined` é opcional. Uma ferramenta devolve `false` quando o gesto atua sobre a folha inteira ou só sobre objetos vetoriais (Legenda, Mover, Magia em toda a folha, e Texto, que escolhe a vinheta ao pousar). Por omissão, o gesto fica na vinheta.

@@ -21,6 +21,7 @@ test('Exportar sits next to Guardar and downloads the page as a PNG picture', as
 
   const downloading = page.waitForEvent('download');
   await control(page, 'Exportar').click();
+  await control(page, 'Guardar página em PNG').click();
   const download = await downloading;
   expect(download.suggestedFilename()).toMatch(/\.png$/);
   const bytes = await readFile(await download.path());

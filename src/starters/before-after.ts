@@ -1,8 +1,10 @@
+import { ruled } from '../core/writing';
 import type { StarterDef } from '../core/types';
 import { arrow, guideStroke, panel, structureCategory } from './lib/art';
 
 export default {
   id: 'before-after', label: { pt: 'Antes e depois', en: 'Before and after' }, category: structureCategory,
+  writingAreas: w => [110, w / 2 + 110].map(x => ruled(x, 140, w / 2 - 220, 130, 1, true)),
   paper(ctx, w) {
     ctx.beginPath();
     for (const x of [70, w / 2 + 70]) { ctx.moveTo(x + 40, 140); ctx.lineTo(x + w / 2 - 180, 140); }

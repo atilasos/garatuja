@@ -9,13 +9,18 @@ A criança é autora do desenho e do texto. Pode desfazer, retomar o trabalho e 
 - Os modelos de **banda desenhada** têm vinhetas a sério: o que pintas, carimbas, enches ou apagas fica dentro da vinheta onde começas. As legendas e os balões podem sair dela. Para desenhar na folha toda, abre **Organizar** e desliga **Dentro da vinheta** nessa página.
 - Na **Legenda**, os balões e a caixa do Narrador têm **Largura do balão**: Estreito, Largo ou Muito largo. Um balão largo leva uma frase inteira numa ou duas linhas e nunca sai da folha.
 - **Adicionar** pergunta como há de ser a página nova: **Igual a esta** (o mesmo papel e as mesmas vinhetas) ou outra cor do papel e outro modelo, para juntar uma capa lisa e páginas com números de vinhetas diferentes no mesmo trabalho.
-- Os carimbos incluem **Pessoas de corpo inteiro** e um sexto tamanho, **Gigante**, para os grandes planos.
-- **Exportar**, ao lado de **Guardar**, descarrega a página atual como imagem PNG, com as legendas incluídas.
+- Em **Novo → Com espaço para escrever**, escolhe um modelo. A **Capa de livro** abre com **Texto** ativo. Toca em qualquer ponto da caixa de cima para escrever o título, que fica centrado sobre a linha. A linha de baixo é para o nome do autor. No caderno, toca na linha onde queres começar e usa Enter para passar à seguinte.
+- Em **Escrever e ilustrar**, a capa e a página de livro têm a companhia de seis novos modelos. Experimenta **História em três partes**, **Cartões de palavras**, **Ficha de observação**, **Mapa de ideias**, **Carta** e **Convite**.
+- Com **Texto**, toca no que escreveste para corrigir ou escolhe **Apagar texto**. Ativa **Mover texto** e arrasta as palavras. Também podes usar as setas do teclado e manter Shift premido para movimentos pequenos. **Texto livre** solta a escrita da linha ou da caixa. **Contorno das letras** dá contraste ao texto sobre o desenho.
+- Em **Carimbo → Categorias**, procura pelo nome ou pelo grupo. Podes escrever «estrelicia» para encontrar **Estrelícia**. Há 28 carimbos em **Na ilha**, **Fundo do mar** e **Matemática**, além de **Pessoas de corpo inteiro** e dos restantes grupos. Usa o tamanho **Gigante** para os grandes planos.
+- **Exportar → Guardar .garatuja** leva o trabalho completo, com todas as páginas, textos editáveis e rascunhos. Para continuar, usa **Abrir → Importar .garatuja**. **Guardar página em PNG** cria uma imagem da página atual, incluindo os textos pousados e as legendas.
 - A gravação é automática. Se dois separadores alterarem o mesmo trabalho, a Garatuja preserva uma cópia. A exportação do professor inclui as duas versões quando ainda há um conflito por gravar. Se faltar espaço, podes mudar de página ou começar outro desenho. Usa **Guardar num ficheiro** para levar os trabalhos que ainda estão em memória.
 - Em **Definições → Adulto**, mantém premido para entrar na área do professor. Podes definir ou remover o PIN, escolher as ferramentas disponíveis e exportar os trabalhos em volumes.
 - Ativa **Teclado no ecrã** nas definições para escrever com rato ou toque. Podes escolher a disposição alfabética ou QWERTY. O teclado afasta-se do campo que estás a editar na folha e inclui números e sinais. Num ecrã estreito, toca em **á ç 123** para os veres e escreveres letras acentuadas. O teclado físico continua disponível.
 - **Misturar cor** combina gotas de tinta e guarda as seis últimas cores escolhidas. **Encher** também permite pintar dentro de um contorno ou voltar a ver o papel de uma zona.
 - A ferramenta **Texto** avisa durante a escrita se o texto exceder a folha. Se saíres da edição, o texto fica em rascunho. Ao voltar à página, podes escolher um tamanho de letra mais pequeno e pousá-lo.
+
+As páginas criadas em versões antigas mantêm o aspeto original. As letras já pintadas fazem parte da imagem. Cria uma página a partir do modelo atualizado para usar as zonas de escrita automática.
 
 ## Correr
 

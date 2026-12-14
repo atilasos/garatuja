@@ -13,7 +13,12 @@ export function movePage(pages: readonly PageRecord[], id: string, position: num
 }
 
 export function duplicatePage(page: PageRecord, id: string): PageRecord {
-  return { ...page, id, labels: page.labels.map(label => ({ ...structuredClone(label), id: crypto.randomUUID() })) };
+  const copy = { ...page, id, labels: page.labels.map(label => ({ ...structuredClone(label), id: crypto.randomUUID() })) };
+  if (page.writingDraft?.editing) {
+    const index = page.labels.findIndex(label => label.id === page.writingDraft?.editing);
+    copy.writingDraft = { ...page.writingDraft, editing: copy.labels[index]?.id };
+  }
+  return copy;
 }
 
 export function removePage(pages: readonly PageRecord[], id: string): PageRecord[] {

@@ -113,7 +113,9 @@ for (const tool of tools) {
         const project = await app.storage.get(app.store.get().project.id);
         const saved = action === 'duplicate' ? project?.pages[1] : project?.pages.find(page => page.id === id);
         if (!saved) return false;
-        if (tool === 'label') return saved.labels.some(label => label.text === 'Frase por assentar');
+        if (tool === 'label' || tool === 'text') {
+          return saved.labels.some(label => label.text === 'Frase por assentar' && Boolean(label.writing) === (tool === 'text'));
+        }
         const image = await createImageBitmap(saved.bitmap);
         const canvas = new OffscreenCanvas(1600, 1200);
         const ctx = canvas.getContext('2d')!;

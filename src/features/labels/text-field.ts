@@ -1,5 +1,6 @@
 import { fontDef } from '../../fonts/stacks';
 import { t } from '../../core/i18n';
+import { textOutline } from '../../core/labels';
 import { CANVAS_H, CANVAS_W, type L10n, type Rect } from '../../core/types';
 import { h } from '../../ui/dom';
 import type { Settings } from '../../core/store';
@@ -12,11 +13,14 @@ export interface FieldStyle {
   size: number;
   lineHeight: number;
   color: string;
+  outline?: boolean;
   caret: string;
   align: 'left' | 'center';
   /** Hide the glyphs (the canvas already draws them) and keep only the caret. */
   invisible: boolean;
   bottomEdge?: number;
+  /** A ruled field must stay on the printed row as it grows. */
+  fixedRows?: boolean;
 }
 
 const fieldLabel: L10n = { pt: 'Escreve aqui', en: 'Write here' };
@@ -82,7 +86,7 @@ export class TextField {
     el.style.top = rect.y * 100 / CANVAS_H + '%';
     el.style.width = rect.w * 100 / CANVAS_W + '%';
     const limit = style.bottomEdge;
-    const height = limit === undefined ? rect.h : Math.min(rect.h, limit - 16);
+    const height = limit === undefined ? rect.h : Math.min(rect.h, limit - (style.fixedRows ? rect.y : 16));
     el.style.height = height * 100 / CANVAS_H + '%';
     el.style.overflowY = limit === undefined ? '' : 'auto';
     el.style.fontFamily = font.stack;
@@ -91,10 +95,13 @@ export class TextField {
     el.style.lineHeight = `calc(var(--k, .5) * ${style.lineHeight}px)`;
     el.style.textAlign = style.align;
     el.style.color = style.invisible ? 'transparent' : style.color;
+    const stroke = style.outline && textOutline(style.color, style.size);
+    el.style.webkitTextStroke = stroke ? `calc(var(--k, .5) * ${stroke.width}px) ${stroke.color}` : '';
+    el.style.paintOrder = stroke ? 'stroke fill' : '';
     el.style.caretColor = style.caret;
     el.style.setProperty('--field-ink', style.color);
     // A longer text than the layout predicted would scroll the field: grow instead of hiding lines.
-    if (el.scrollHeight > el.clientHeight + 1 && el.clientHeight > 0) {
+    if (!style.fixedRows && el.scrollHeight > el.clientHeight + 1 && el.clientHeight > 0) {
       const extra = (el.scrollHeight - el.clientHeight) / Math.max(.05, el.clientHeight / height);
       const grown = limit === undefined ? height + extra : Math.min(height + extra, limit - 16);
       el.style.height = grown * 100 / CANVAS_H + '%';

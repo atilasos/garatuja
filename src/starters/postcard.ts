@@ -1,8 +1,10 @@
+import { ruled } from '../core/writing';
 import type { StarterDef } from '../core/types';
 import { inkStroke, panel, structureCategory, writingLines } from './lib/art';
 
 export default {
   id: 'postcard', label: { pt: 'Postal ilustrado', en: 'Picture postcard' }, category: structureCategory,
+  writingAreas: w => [ruled(w / 2 + 60, 460, w / 2 - 140, 100, 7)],
   paper(ctx, w, h) {
     writingLines(ctx, { x: w / 2 + 60, y: 360, w: w / 2 - 140, h: h - 440 }, 100);
   },

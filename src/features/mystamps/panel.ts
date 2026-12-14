@@ -9,6 +9,7 @@ import type { App } from '../../ui/app';
 import { button, h, pressed, roving } from '../../ui/dom';
 import { icon, icons } from '../../ui/icons';
 import { shadePreview } from '../../ui/options';
+import { writingInput } from '../../ui/writing-input';
 import './panel.css';
 
 export const personal = { pt: 'Os meus carimbos', en: 'My stamps' };
@@ -16,6 +17,8 @@ const categoriesLabel = { pt: 'Categorias', en: 'Categories' };
 const sizeLabel = { pt: 'Tamanho', en: 'Size' };
 const angleLabel = { pt: 'Rotação', en: 'Rotation' };
 const stampsLabel = { pt: 'Carimbos', en: 'Stamps' };
+const searchLabel = { pt: 'Procurar carimbo', en: 'Find a stamp' };
+const normalize = (text: string) => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().trim();
 const sizeNames: L10n[] = [
   { pt: 'Mínimo', en: 'Smallest' }, { pt: 'Pequeno', en: 'Small' }, { pt: 'Médio', en: 'Medium' },
   { pt: 'Grande', en: 'Large' }, { pt: 'Máximo', en: 'Largest' }, { pt: 'Gigante', en: 'Giant' },
@@ -143,7 +146,31 @@ export function stampPanel(remove: (id: string) => void) {
     const header = h('div', 'stamp-library-header', open);
     if (categoriesOpen) {
       const list = h('div', 'choice-grid stamp-categories');
-      list.id = 'stamp-category-picker';
+      const search = h('input', 'stamp-search');
+      search.type = 'search';
+      search.autocomplete = 'off';
+      search.placeholder = t(searchLabel);
+      search.setAttribute('aria-label', t(searchLabel));
+      const results = h('div', 'choice-grid stamp-gallery');
+      const empty = h('p', 'stamp-empty', t({ pt: 'Não encontrei. Experimenta outra palavra.', en: 'No matches. Try another word.' }));
+      empty.setAttribute('role', 'status');
+      results.hidden = empty.hidden = true;
+      const refresh = roving(results, stampsLabel);
+      writingInput(search, () => app.store.get().settings, value => {
+        const query = normalize(value);
+        const matches = query ? library.filter(item => normalize(t(item.label) + ' ' + t(item.category)).includes(query)) : [];
+        const { color, settings } = app.store.get();
+        results.replaceChildren(...matches.map(stamp => stampButton(stamp, color, () => {
+          categoriesOpen = false;
+          categoryKey = stamp.category.pt;
+          needsFocus = true;
+          app.setOption('stamp', stamp.id);
+        }, selected === stamp.id, settings.highContrast)));
+        list.hidden = Boolean(query);
+        results.hidden = !matches.length;
+        empty.hidden = !query || matches.length > 0;
+        refresh();
+      });
       for (const { label, items } of categories.values()) {
         list.append(categoryButton(label, items[0], () => {
           categoryKey = label.pt;
@@ -153,7 +180,12 @@ export function stampPanel(remove: (id: string) => void) {
         }, label.pt === key));
       }
       roving(list, categoriesLabel);
-      return { fixed: [transforms(app), header], scroll: h('div', 'stamp-panel', list) };
+      const picker = h('div', 'stamp-panel stamp-picker', search, list, results, empty);
+      picker.id = 'stamp-category-picker';
+      queueMicrotask(() => {
+        if (picker.parentElement) picker.parentElement.scrollTo(0, 0);
+      });
+      return { fixed: [transforms(app), header], scroll: picker };
     }
     const list = h('div', 'choice-grid stamp-gallery');
     const pick = (stamp: StampDef) => app.setOption('stamp', stamp.id);
@@ -164,6 +196,9 @@ export function stampPanel(remove: (id: string) => void) {
     if (needsFocus) {
       needsFocus = false;
       queueMicrotask(() => {
+        // The category picker and the stamp grid share a scroller, but have unrelated rows.
+        panel.parentElement?.scrollTo(0, 0);
+        list.querySelector('[aria-pressed="true"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
         open.focus({ preventScroll: true });
         open.scrollIntoView({ block: 'nearest' });
       });

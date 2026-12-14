@@ -1,5 +1,5 @@
 import { hasTarget, type LabelLayout } from '../../core/labels';
-import { CANVAS_H, CANVAS_W, type LabelObject, type Rect } from '../../core/types';
+import { CANVAS_H, CANVAS_W, type LabelObject, type Rect, type WritingArea } from '../../core/types';
 import { h, roving } from '../../ui/dom';
 import { TextField } from './text-field';
 
@@ -35,6 +35,7 @@ export class LabelLayer {
   readonly field = new TextField();
   private readonly items = new Map<string, HTMLButtonElement>();
   private readonly outline = h('div', 'label-outline');
+  private readonly guides = h('div', 'writing-guides');
   private readonly handle = h('div', 'label-handle');
   private readonly bar = h('div', 'label-bar');
   private readonly refreshBar = roving(this.bar, { pt: 'Ações da legenda', en: 'Label actions' });
@@ -45,7 +46,8 @@ export class LabelLayer {
     this.element.hidden = true;
     this.outline.setAttribute('aria-hidden', 'true');
     this.handle.setAttribute('aria-hidden', 'true');
-    this.element.append(this.outline, this.handle, this.field.element, this.bar);
+    this.guides.setAttribute('aria-hidden', 'true');
+    this.element.append(this.guides, this.outline, this.handle, this.field.element, this.bar);
     sheet.append(this.element);
     // The sheet starts a drawing gesture on pointer-down and a keyboard cursor on keys: keep both out of here.
     for (const type of ['pointerdown', 'pointermove', 'pointerup', 'pointercancel', 'contextmenu']) {
@@ -62,11 +64,23 @@ export class LabelLayer {
     this.element.hidden = mode === 'none';
     this.element.dataset.mode = mode;
     if (mode === 'none') {
+      this.guides.replaceChildren();
+      this.element.classList.remove('moving-text');
       this.field.close();
       this.setBar([]);
       this.syncLabels([], undefined, () => '');
       this.syncSelection(undefined);
     }
+  }
+
+  showGuides(areas: readonly WritingArea[], moving: boolean) {
+    this.element.classList.toggle('moving-text', moving);
+    this.guides.replaceChildren(...areas.map(area => {
+      const guide = h('div', 'writing-guide');
+      if (area.circle || area.centered && area.spacing === area.h) guide.classList.add('rounded-guide');
+      place(guide, area);
+      return guide;
+    }));
   }
 
   /** Page pixels per screen pixel: how big a 44 px finger is on the page. */

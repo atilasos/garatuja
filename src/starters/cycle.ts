@@ -1,15 +1,21 @@
 import type { StarterDef } from '../core/types';
 import { arrow, inkStroke, structureCategory } from './lib/art';
 
+function centers(cx: number, cy: number) {
+  return [[cx, cy - 365], [cx + 520, cy], [cx, cy + 365], [cx - 520, cy]];
+}
+
 /** Four circles joined by arrows, for cycles (water, life of a plant…). */
 export default {
   id: 'cycle', label: { pt: 'Ciclo', en: 'Cycle' }, category: structureCategory,
+  writingAreas: (w, h) => centers(w / 2, h / 2).map(([x, y]) =>
+    ({ x: x - 175, y: y - 175, w: 350, h: 350, circle: true })),
   paper() {},
   foreground(ctx, w, h) {
     const cx = w / 2;
     const cy = h / 2;
     const r = 175;
-    const spots = [[cx, cy - 365], [cx + 520, cy], [cx, cy + 365], [cx - 520, cy]];
+    const spots = centers(cx, cy);
     for (const [x, y] of spots) {
       ctx.beginPath();
       ctx.arc(x, y, r, 0, Math.PI * 2);

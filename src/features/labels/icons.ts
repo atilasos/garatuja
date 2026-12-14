@@ -2,6 +2,8 @@ import { icon } from '../../ui/icons';
 
 /** Icons of the writing tools, in the same two-colour style as `ui/icons.ts`. */
 export const labelIcons = {
+  outline: icon('<path fill="#ffe38d" fill-rule="evenodd" d="M5 41 18 7h12l13 34H32l-2-7H18l-2 7Zm16-15h6l-3-10Z"/>'),
+  move: icon('<path fill="#91c9e4" d="M24 3l8 9h-5v9h9v-5l9 8-9 8v-5h-9v9h5l-8 9-8-9h5v-9h-9v5l-9-8 9-8v5h9v-9h-5Z"/>'),
   textTool: icon('<rect x="6" y="7" width="36" height="34" rx="7" fill="#fff5db"/><path d="m13 33 8-19 8 19m-13-6h10"/><path stroke="#ef846f" d="M36 15v18"/>'),
   labelTool: icon('<rect x="4" y="8" width="29" height="18" rx="6" fill="#fff5db"/><path d="M10 17h16"/><path d="m28 27 10 10"/><path fill="#ef846f" d="m43 43-13-3 9-9Z"/>'),
   text: icon('<path d="m6 36 9-24 9 24m-14-8h10"/><path d="m27 36 7-18 7 18m-11-6h8"/>'),

@@ -1,9 +1,12 @@
+import { ruled } from '../core/writing';
 import type { StarterDef } from '../core/types';
 import { guideStroke, panel, structureCategory } from './lib/art';
 
 /** A central drawing zone with guide lines around it for labels (informative texts). */
 export default {
   id: 'diagram', label: { pt: 'Esquema com legendas', en: 'Labelled diagram' }, category: structureCategory,
+  writingAreas: w => [70, w - 370].flatMap(x =>
+    Array.from({ length: 4 }, (_, i) => ruled(x, 250 + i * 230, 300, 128, 1, true))),
   paper(ctx, w) {
     ctx.save();
     ctx.fillStyle = '#9fb6cc';

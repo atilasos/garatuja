@@ -20,12 +20,14 @@ const choose = (page: Page, name: string) => control(page, name).click();
 
 /** Painted pixels of a page rectangle and the rows they span. */
 const ink = (page: Page, area: Area) => page.evaluate(({ x, y, w, h }) => {
-  const data = window.__garatuja!.app.surface.ctx.getImageData(x, y, w, h).data;
+  const { ctx, labels } = window.__garatuja!.app.surface;
+  const data = ctx.getImageData(x, y, w, h).data;
+  const writing = labels.getImageData(x, y, w, h).data;
   let count = 0;
   let top = -1;
   let bottom = -1;
   for (let i = 0; i < data.length; i += 4) {
-    if (data[i] === 255 && data[i + 1] === 255 && data[i + 2] === 255) continue;
+    if (!writing[i + 3] && data[i] === 255 && data[i + 1] === 255 && data[i + 2] === 255) continue;
     count++;
     const row = y + Math.floor(i / 4 / w);
     if (top < 0) top = row;

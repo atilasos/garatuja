@@ -30,6 +30,23 @@ export interface Rect {
   h: number;
 }
 
+/** A template box, or rows whose baselines are three quarters of the way down each row. */
+export interface WritingArea extends Rect {
+  spacing?: number;
+  centered?: boolean;
+  circle?: boolean;
+}
+
+/** Placed Texto blocks share the editable layer and history with Legenda. */
+export interface WritingLayout {
+  wrapWidth: number;
+  outline?: boolean;
+  spacing?: number;
+  centered?: boolean;
+  /** Tap on a writing guide. Moving a block releases it from its guide. */
+  anchor?: Point;
+}
+
 /** One comic panel of a page: a rounded rectangle in page coordinates. */
 export interface PagePanel extends Rect {
   /** Corner radius. */
@@ -113,6 +130,7 @@ export interface LabelObject {
   badge?: string;
   /** balloons and the narrator box: let the text run further before it wraps. Absent means the narrow default. */
   width?: 'wide' | 'wider';
+  writing?: WritingLayout;
 }
 
 export interface LabelStore {
@@ -306,6 +324,9 @@ export interface StarterDef {
   foreground?(ctx: CanvasRenderingContext2D, w: number, h: number): void;
   /** Optional comic panels. The engine keeps each gesture inside the panel where it starts. */
   panels?(w: number, h: number): PagePanel[];
+  writingAreas?(w: number, h: number): WritingArea[];
+  /** Begin a newly chosen template ready to type, if the teacher allows Texto. */
+  startWithText?: boolean;
 }
 
 /* ------------------------------------------------------------------ */
@@ -314,11 +335,14 @@ export interface StarterDef {
 
 export interface WritingDraft extends Point {
   text: string;
+  outline?: boolean;
   font: string;
   size: number;
   color: string;
-  /** On a page with comic panels: the tap that opened the text, which says which panel it belongs to. */
+  /** Tap that picked a panel or writing guide. */
   anchor?: Point;
+  /** An unfinished correction keeps the original block until it is accepted. */
+  editing?: string;
 }
 
 /** One page = one picture. A story is several pages; an animation is several pages played fast. */
@@ -334,6 +358,7 @@ export interface PageRecord {
   text: string;
   thumb: Blob;
   writingDraft?: WritingDraft;
+  writingAreas?: WritingArea[];
   /** Comic panels declared by the starter of this page. */
   panels?: PagePanel[];
   /** False when the child chose to draw across the panels. Absent means each gesture stays in its panel. */

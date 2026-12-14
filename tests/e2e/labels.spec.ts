@@ -79,26 +79,26 @@ test('writes text with accents, new lines and wrapping on the paper, one undo st
   await page.keyboard.press('Enter');
   await page.keyboard.type('Ação 😀');
   await expect(field).toHaveValue('Maçã, água e coração\nAção 😀');
-  expect(await ink(page, 'bitmap', 100, 100, 1400, 400)).toBe(0);
+  expect(await ink(page, 'labels', 100, 100, 1400, 400)).toBe(0);
   await choose(page, 'Pousar');
   await expect(field).toBeHidden();
-  const first = await ink(page, 'bitmap', 100, 120, 1400, 140);
-  const second = await ink(page, 'bitmap', 100, 280, 1400, 140);
+  const first = await ink(page, 'labels', 100, 120, 1400, 140);
+  const second = await ink(page, 'labels', 100, 280, 1400, 140);
   expect(first).toBeGreaterThan(300);
   expect(second).toBeGreaterThan(100);
   await choose(page, 'Desfazer');
-  expect(await ink(page, 'bitmap', 100, 100, 1400, 400)).toBe(0);
+  expect(await ink(page, 'labels', 100, 100, 1400, 400)).toBe(0);
   await expect(page.getByRole('button', { name: 'Desfazer' })).toBeDisabled();
   await choose(page, 'Refazer');
-  expect(await ink(page, 'bitmap', 100, 120, 1400, 140)).toBe(first);
+  expect(await ink(page, 'labels', 100, 120, 1400, 140)).toBe(first);
 
   await choose(page, 'Máximo');
   await tap(page, 700, 800);
   await page.keyboard.type('Uma frase comprida que muda de linha aqui');
   await choose(page, 'Pousar');
-  expect(await ink(page, 'bitmap', 1584, 600, 16, 600)).toBe(0);
+  expect(await ink(page, 'labels', 1584, 600, 16, 600)).toBe(0);
   await expect(field).toBeHidden();
-  expect(await ink(page, 'bitmap', 650, 900, 930, 300)).toBeGreaterThan(500);
+  expect(await ink(page, 'labels', 650, 900, 930, 300)).toBeGreaterThan(500);
 });
 
 test('lands text when tapping elsewhere or switching tool; Escape cancels', async ({ page }) => {
@@ -107,20 +107,20 @@ test('lands text when tapping elsewhere or switching tool; Escape cancels', asyn
   await tap(page, 200, 200);
   await page.keyboard.type('Primeiro');
   await tap(page, 200, 600);
-  expect(await ink(page, 'bitmap', 150, 120, 800, 140)).toBeGreaterThan(100);
+  expect(await ink(page, 'labels', 150, 120, 800, 140)).toBeGreaterThan(100);
   const field = page.getByRole('textbox', { name: 'Escreve aqui' });
   await expect(field).toBeFocused();
   await expect(field).toHaveValue('');
   await page.keyboard.type('Segundo');
   await choose(page, 'Pintar');
   await expect(field).toBeHidden();
-  expect(await ink(page, 'bitmap', 150, 520, 800, 140)).toBeGreaterThan(100);
+  expect(await ink(page, 'labels', 150, 520, 800, 140)).toBeGreaterThan(100);
   await choose(page, 'Texto');
   await tap(page, 200, 900);
   await page.keyboard.type('Nunca fica');
   await page.keyboard.press('Escape');
   await expect(field).toBeHidden();
-  expect(await ink(page, 'bitmap', 150, 820, 800, 200)).toBe(0);
+  expect(await ink(page, 'labels', 150, 820, 800, 200)).toBe(0);
 });
 
 test('changing font, size and colour while typing is applied to the text', async ({ page }) => {
@@ -134,7 +134,7 @@ test('changing font, size and colour while typing is applied to the text', async
   await expect(page.getByRole('textbox', { name: 'Escreve aqui' })).toHaveValue('Olá');
   await choose(page, 'Pousar');
   const red = await page.evaluate(() => {
-    const data = window.__garatuja?.app.surface.ctx.getImageData(150, 200, 600, 300).data;
+    const data = window.__garatuja?.app.surface.labels.getImageData(150, 200, 600, 300).data;
     if (!data) return 0;
     let count = 0;
     for (let i = 0; i < data.length; i += 4) if (data[i] > 200 && data[i + 1] < 120 && data[i + 2] < 100) count++;
@@ -158,7 +158,7 @@ test('the four bundled fonts load locally and each draws differently', async ({ 
     await tap(page, 100, y);
     await page.keyboard.type('Ação e emoção');
     await choose(page, 'Pousar');
-    counts.push(await ink(page, 'bitmap', 60, y - 70, 1400, 200));
+    counts.push(await ink(page, 'labels', 60, y - 70, 1400, 200));
     y += 250;
   }
   expect(new Set(counts).size).toBe(4);
@@ -501,14 +501,14 @@ test('typed text is landed when the page changes or the tab is hidden', async ({
   await expect(page.getByRole('button', { name: 'Página 2' })).toHaveAttribute('aria-pressed', 'true');
   await choose(page, 'Página 1');
   await expect(page.getByRole('button', { name: 'Página 1' })).toHaveAttribute('aria-pressed', 'true');
-  expect(await ink(page, 'bitmap', 150, 220, 800, 200)).toBeGreaterThan(200);
+  expect(await ink(page, 'labels', 150, 220, 800, 200)).toBeGreaterThan(200);
 
   await choose(page, 'Legenda');
   await choose(page, 'Balão de fala');
   await tap(page, 800, 800);
   await page.keyboard.type('Ainda a escrever');
   await page.evaluate(() => window.dispatchEvent(new Event('pagehide')));
-  expect((await labelsOf(page)).map(label => label.text)).toEqual(['Ainda a escrever']);
+  expect((await labelsOf(page)).map(label => label.text)).toEqual(['Fica guardado', 'Ainda a escrever']);
 });
 
 test('a label can be created from the keyboard alone', async ({ page }) => {

@@ -1,8 +1,12 @@
+import { ruled } from '../core/writing';
 import type { StarterDef } from '../core/types';
-import { guideStroke, inkStroke, panel, roundRect, structureCategory } from './lib/art';
+import { guideStroke, inkStroke, panel, roundRect } from './lib/art';
+import { classroom } from './lib/classroom';
 
 export default {
-  id: 'book-cover', label: { pt: 'Capa de livro', en: 'Book cover' }, category: structureCategory,
+  id: 'book-cover', label: { pt: 'Capa de livro', en: 'Book cover' }, category: classroom,
+  startWithText: true,
+  writingAreas: (w, h) => [ruled(220, 220, w - 440, 160, 1, true), ruled(500, h - 120, w - 1000, 94, 1, true)],
   paper(ctx, w, h) {
     ctx.beginPath();
     ctx.moveTo(300, 220);

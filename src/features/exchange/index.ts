@@ -1,16 +1,20 @@
 import { png, viewport } from '../../core/canvas';
+import { t } from '../../core/i18n';
 import type { L10n } from '../../core/types';
 import type { App, Feature } from '../../ui/app';
-import { h } from '../../ui/dom';
+import { button, h } from '../../ui/dom';
 import { icons } from '../../ui/icons';
 import { galleryActions, type GalleryContext } from '../gallery/actions';
 import { pageIcons } from '../pages/icons';
 import { download } from './download';
 import { measureContext } from '../../core/labels';
 import { deserializeWorks, maxFileBytes, serializeWorks } from './format';
+import './export.css';
 
 const importLabel = { pt: 'Importar .garatuja', en: 'Import .garatuja' };
 const exportLabel = { pt: 'Guardar .garatuja', en: 'Save .garatuja' };
+const pngLabel = { pt: 'Guardar página em PNG', en: 'Save page as PNG' };
+const exportTitle = { pt: 'Exportar', en: 'Export' };
 const invalid = { pt: 'Não consegui abrir este ficheiro. Escolhe um trabalho .garatuja válido.', en: 'I couldn’t open this file. Choose a valid .garatuja work.' };
 const tooLarge = { pt: 'Este ficheiro é demasiado grande para abrir aqui.', en: 'This file is too large to open here.' };
 const importing = { pt: 'A abrir o ficheiro…', en: 'Opening the file…' };
@@ -75,23 +79,60 @@ function exportPicture(app: App) {
   download(png(canvas.canvas), app.store.get().project.title, 'png');
 }
 
+function chooseExport(app: App) {
+  const status = h('p', 'export-status');
+  status.setAttribute('role', 'status');
+  const work = button(exportLabel, pageIcons.book, async () => {
+    work.disabled = picture.disabled = true;
+    status.textContent = t(preparing);
+    try {
+      const project = app.documents.snapshot();
+      const file = await serializeWorks([project]);
+      if (!work.isConnected) return;
+      download(file, project.title, 'garatuja');
+      close();
+      app.confirm(exported);
+    } catch (error) {
+      console.error(error);
+      status.textContent = t(exportFailed);
+      work.disabled = picture.disabled = false;
+    }
+  }, 'export-choice');
+  const picture = button(pngLabel, pageIcons.panel, () => app.run(() => {
+    exportPicture(app);
+    close();
+    app.confirm(exportedImage);
+  }), 'export-choice');
+  const describe = (control: HTMLButtonElement, description: L10n) => {
+    control.append(h('span', 'export-detail', t(description)));
+    control.setAttribute('aria-description', t(description));
+  };
+  describe(work, { pt: 'Leva todas as páginas para continuares a trabalhar na Garatuja.',
+    en: 'Take all the pages with you to keep working in Garatuja.' });
+  describe(picture, { pt: 'Guarda só a imagem da página que estás a ver.',
+    en: 'Save just the picture of the page you are looking at.' });
+  work.autofocus = true;
+  const close = app.modal({ title: exportTitle, content: h('div', 'dialog-stack', work, picture, status) });
+  if (app.documents.page.writingDraft) {
+    status.textContent = t({ pt: 'O texto que ainda não cabe fica em rascunho no ficheiro .garatuja. A imagem PNG não inclui o rascunho.',
+      en: 'Text that does not fit is saved as a draft in the .garatuja file. The PNG does not include the draft.' });
+  }
+}
+
 export default {
   id: 'exchange',
   mount(app: App) {
     app.registerAction({
-      id: 'export', label: { pt: 'Exportar', en: 'Export' }, icon: pageIcons.download, placement: 'files', order: 35,
-      hint: { pt: 'Guarda esta página como imagem para a levares contigo.', en: 'Save this page as a picture to take with you.' },
-      run(app) {
-        exportPicture(app);
-        app.confirm(exportedImage);
-      },
+      id: 'export', label: exportTitle, icon: pageIcons.download, placement: 'files', order: 35,
+      hint: { pt: 'Leva o trabalho inteiro ou uma imagem desta página.', en: 'Take the whole work or a picture of this page.' },
+      run: chooseExport,
     });
     galleryActions.add({
       id: 'import-archive', scope: 'gallery', label: importLabel, icon: icons.open,
       available: app => app.store.get().settings.allowImport, run: chooseArchive,
     });
     galleryActions.add({
-      id: 'export-png', scope: 'gallery', label: { pt: 'Guardar página em PNG', en: 'Save page as PNG' }, icon: pageIcons.download,
+      id: 'export-png', scope: 'gallery', label: pngLabel, icon: pageIcons.download,
       run: exportPicture,
     });
     galleryActions.add({

@@ -1,8 +1,13 @@
+import { ruled } from '../core/writing';
 import type { StarterDef } from '../core/types';
 import { arrow, guideStroke, inkStroke, panel, structureCategory } from './lib/art';
 
 export default {
   id: 'timeline', label: { pt: 'Linha do tempo', en: 'Timeline' }, category: structureCategory,
+  writingAreas(w) {
+    const step = (w - 240) / 5;
+    return Array.from({ length: 5 }, (_, i) => ruled(142 + step * i, 920, step - 44, 90, 3, true));
+  },
   paper(ctx, w) {
     const step = (w - 240) / 5;
     for (let i = 0; i < 5; i++) {

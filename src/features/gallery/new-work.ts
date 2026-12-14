@@ -30,6 +30,7 @@ export function newWork(app: App) {
       const page = createPage(color, starter);
       if (!await app.documents.open(createProject(page))) return;
       close();
+      picker.start(app);
       app.say(hadWork && !app.documents.recoveryProjects.length ? {
         pt: 'Guardei o trabalho anterior na galeria. Tens uma folha nova!',
         en: 'I saved your previous work in the gallery. Here is a new sheet!',

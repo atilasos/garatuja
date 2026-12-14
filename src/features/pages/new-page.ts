@@ -20,9 +20,9 @@ const words = {
 
 /** A blank page with the paper, template and panels of the page in view. */
 function samePaper(app: App, id: string): PageRecord {
-  const { paper, foreground, panels } = app.documents.page;
+  const { paper, foreground, panels, writingAreas } = app.documents.page;
   return { id, bitmap: paper, paper, foreground, labels: [], text: '', thumb: new Blob(),
-    ...(panels?.length ? { panels } : {}) };
+    ...(writingAreas ? { writingAreas } : {}), ...(panels?.length ? { panels } : {}) };
 }
 
 /**
@@ -47,6 +47,7 @@ export function newPage(app: App) {
       await app.documents.add(page);
       if (app.store.get().pageId !== page.id) return;
       close();
+      if (control === create) picker.start(app);
       app.say(done);
     } finally {
       control.disabled = false;

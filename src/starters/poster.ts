@@ -1,8 +1,10 @@
+import { ruled } from '../core/writing';
 import type { StarterDef } from '../core/types';
 import { guideStroke, panel, structureCategory } from './lib/art';
 
 export default {
   id: 'poster', label: { pt: 'Cartaz', en: 'Poster' }, category: structureCategory,
+  writingAreas: w => [ruled(60, 210, w - 120, 200, 1, true)],
   paper(ctx, w) {
     ctx.beginPath();
     ctx.moveTo(180, 210);

@@ -1,8 +1,11 @@
+import { ruled } from '../core/writing';
 import type { StarterDef } from '../core/types';
-import { panel, structureCategory, writingLines } from './lib/art';
+import { panel, writingLines } from './lib/art';
+import { classroom } from './lib/classroom';
 
 export default {
-  id: 'book-page', label: { pt: 'Página de livro', en: 'Book page' }, category: structureCategory,
+  id: 'book-page', label: { pt: 'Página de livro', en: 'Book page' }, category: classroom,
+  writingAreas: w => [ruled(110, 852, w - 220, 92, 4)],
   paper(ctx, w, h) {
     writingLines(ctx, { x: 110, y: 760, w: w - 220, h: h - 820 }, 92);
   },

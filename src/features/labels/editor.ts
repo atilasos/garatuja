@@ -13,6 +13,7 @@ import { button, h } from '../../ui/dom';
 import { labelIcons } from './icons';
 import { LabelLayer, type LabelEntry, type LayerMode } from './layer';
 import { labelSizes, typeLabel } from './options';
+import { sheetText } from './sheet-text';
 
 interface Session {
   /** The label being typed. It lives here, not in the page, until the child is done. */
@@ -92,18 +93,20 @@ export class LabelEditor {
     draw: (ctx, labels) => {
       if (ctx !== this.app?.surface.labels) return labelRenderer.draw(ctx, labels);
       this.known = labels;
-      drawLabels(ctx, this.effective(labels));
+      const editing = sheetText.editing;
+      drawLabels(ctx, this.effective(labels), editing ? { hideText: new Set([editing]) } : {});
+      sheetText.syncChrome();
       this.syncChrome();
       if (this.panelIsStale()) queueMicrotask(() => this.showPanel());
     },
-    at: labelRenderer.at,
+    at: (ctx, labels, point) => labelRenderer.at(ctx, labels.filter(label => !label.writing), point),
   };
 
   attach(app: App) {
     this.app = app;
     const layer = new LabelLayer(app.surface.element, {
-      focus: id => this.onItemFocus(id),
-      key: (id, event) => this.onItemKey(id, event),
+      focus: id => this.active ? this.onItemFocus(id) : sheetText.select(id),
+      key: (id, event) => this.active ? this.onItemKey(id, event) : sheetText.onItemKey(id, event),
     });
     this.layer = layer;
     app.surface.setLabelRenderer(this.renderer);
@@ -589,7 +592,7 @@ export class LabelEditor {
   syncChrome() {
     const layer = this.layer;
     if (!layer || this.mode !== 'label') return;
-    const list = this.effective(this.known);
+    const list = this.effective(this.known).filter(label => !label.writing);
     if (this.selectedId && !list.some(label => label.id === this.selectedId)) this.selectedId = undefined;
     // Every way of letting go of a label shows the child's choices at once. This catches the one
     // that happens while drawing: the selected label is gone (Desfazer took it away).

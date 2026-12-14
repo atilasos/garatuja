@@ -78,7 +78,7 @@ test('authored case survives reading, presentation, slides, thumbnails, print an
   const capitals = await capture();
   for (const format of ['png', 'gif', 'archive'] as const) expect(capitals[format].equals(normal[format]), format).toBe(true);
   const [work] = await deserializeWorks(new Blob([new Uint8Array(capitals.archive)]));
-  expect(work).toMatchObject({ title, author: 'Rui e Lia', pages: [{ text: story, labels: [{ text: 'Funchal' }] }, { text: '' }] });
+  expect(work).toMatchObject({ title, author: 'Rui e Lia', pages: [{ text: story, labels: [{ text: 'Lia', kind: 'text' }, { text: 'Funchal' }] }, { text: '' }] });
 
   for (const mode of ['Ler', 'Apresentar à turma', 'Diapositivos']) {
     if (mode === 'Diapositivos') {
@@ -146,7 +146,7 @@ test('native undo works in every writing field and desk Undo cancels sheet writi
   for (const name of ['Quem diz?', 'Comentário']) await undo(name);
 });
 
-test('right-side bitmap writing shifts left and balloons keep whole words', async ({ page }) => {
+test('right-side writing shifts left and balloons keep whole words', async ({ page }) => {
   await ready(page);
   await control(page, 'Texto').click();
   await control(page, 'Grande').click();
@@ -170,7 +170,7 @@ test('right-side bitmap writing shifts left and balloons keep whole words', asyn
   await tap(page, .93, .45);
   await field.fill('apanharam conchas extraordinárias');
   await control(page, 'Pronto').click();
-  const [label] = await page.evaluate(() => window.__garatuja!.app.documents.snapshot().pages[0].labels);
+  const [label] = await page.evaluate(() => window.__garatuja!.app.documents.snapshot().pages[0].labels.filter(label => !label.writing));
   expect(label.text).toBe('apanharam conchas extraordinárias');
   expect(label.x).toBeLessThan(700);
 });

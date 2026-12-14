@@ -10,6 +10,12 @@
 .stamp-categories .stamp-category { min-height: 66px; line-height: 1.15; }
 .stamp-category-image { height: 28px; max-width: 100%; object-fit: contain; }
 .stamp-empty { margin: 4px 0; font-size: .86rem; }
+.stamp-picker { padding: 3px; }
+.stamp-search { min-width: 0; font-size: .9rem; }
+@media (orientation: portrait) and (min-width: 700px) {
+  .stamp-picker { grid-template-columns: 152px auto; align-items: start; }
+  .stamp-picker .stamp-empty { max-width: 160px; }
+}
 .stamp-transforms { border-top: 1px solid var(--edge); padding-top: 8px; }
 .stamp-transforms .option-title { margin: 0; }
 .stamp-sizes { display: grid; grid-template-columns: repeat(6, minmax(48px, 1fr)); gap: 1px; }

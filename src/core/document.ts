@@ -21,7 +21,9 @@ export function createPage(color = '#ffffff', starter?: StarterDef): PageRecord 
   const thumbnail = png(thumb.canvas);
   const foreground = top && png(top.canvas);
   const panels = usablePanels(starter?.panels?.(CANVAS_W, CANVAS_H));
+  const writingAreas = starter?.writingAreas?.(CANVAS_W, CANVAS_H);
   return { id: crypto.randomUUID(), bitmap, paper: bitmap, thumb: thumbnail, foreground, labels: [], text: '',
+    ...(writingAreas?.length ? { writingAreas } : {}),
     ...(panels.length ? { panels } : {}) };
 }
 
